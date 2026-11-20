@@ -59,7 +59,7 @@ created, which happens once per new database. That is the only time this third
 command is needed:
 
 ```sh
-# Terminal 3 — first setup, against a running API.
+# Terminal 3 —-- first setup, against a running API.
 . ~/ecb-env.sh
 sh seed.sh
 ```
