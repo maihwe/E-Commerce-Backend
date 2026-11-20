@@ -35,13 +35,25 @@ func (a *apiResponse) Write(body []byte) (int, error) {
 	return a.Buffer.Write(body)
 }
 
+type apiFailure struct {
+	Status  int
+	Message string
+}
+
 func (s *Site) api(w http.ResponseWriter, r *http.Request, handler http.HandlerFunc, payload, target any) bool {
+	if failure := callAPI(r, handler, payload, target); failure != nil {
+		s.fail(w, r, failure.Status, failure.Message)
+		return false
+	}
+	return true
+}
+
+func callAPI(r *http.Request, handler http.HandlerFunc, payload, target any) *apiFailure {
 	req := r.Clone(r.Context())
 	if payload != nil {
 		body, err := json.Marshal(payload)
 		if err != nil {
-			s.fail(w, r, http.StatusBadRequest, "Please check the values in your form.")
-			return false
+			return &apiFailure{http.StatusBadRequest, "Please check the values in your form."}
 		}
 		req.Body = io.NopCloser(bytes.NewReader(body))
 		req.ContentLength = int64(len(body))
@@ -64,16 +76,14 @@ func (s *Site) api(w http.ResponseWriter, r *http.Request, handler http.HandlerF
 			log.Printf("storefront %s: HTTP %d: %s", r.URL.Path, response.status, message)
 			message = "This action could not be completed. Please try again."
 		}
-		s.fail(w, r, response.status, message)
-		return false
+		return &apiFailure{response.status, message}
 	}
 	if target != nil {
 		if err := json.Unmarshal(response.Bytes(), target); err != nil {
-			s.fail(w, r, http.StatusInternalServerError, "The page could not be loaded.")
-			return false
+			return &apiFailure{http.StatusInternalServerError, "The page could not be loaded."}
 		}
 	}
-	return true
+	return nil
 }
 
 func csrfToken(r *http.Request) string {

@@ -50,15 +50,17 @@
   <p class="description">{{.Product.Description}}</p>
   {{end}}
 
-  {{if and .Product.IsActive .InStock}}
+  {{if .Product.IsActive}}
   {{if .SignedIn}}
   <div class="actions">
+    {{if .InStock}}
     <form method="post" action="/shop/cart/items" class="quantity-form">
       <input type="hidden" name="csrf_token" value="{{.CSRF}}">
       <input type="hidden" name="product_id" value="{{.Product.ID}}">
       <label for="buy-quantity">Quantity</label><input id="buy-quantity" type="number" name="quantity" min="1" max="{{.Product.StockAvailable}}" value="1" required>
       <button type="submit">Add to cart</button>
     </form>
+    {{end}}
     <form method="post" action="/shop/wishlist/items"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><input type="hidden" name="product_id" value="{{.Product.ID}}"><button class="quiet" type="submit">Save for later</button></form>
   </div>
   {{else}}<a class="btn" href="/shop/login?next=/shop/products/{{.Product.ID}}">Sign in to shop</a>{{end}}

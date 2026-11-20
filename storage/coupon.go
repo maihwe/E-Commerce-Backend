@@ -141,7 +141,11 @@ func GetCouponByCodeFromDB(
 		models.NormaliseCode(code),
 	)
 
-	return scanCoupon(row)
+	coupon, err := scanCoupon(row)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.Coupon{}, ErrCouponNotFound
+	}
+	return coupon, err
 }
 
 // loadCouponByCodeInTx finds a coupon using an existing

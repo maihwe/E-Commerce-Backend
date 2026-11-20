@@ -49,10 +49,11 @@ func registerCommercePages(mux *http.ServeMux, s *Site) {
 
 type cartView struct {
 	base
-	Cart     models.Cart
-	Coupon   string
-	Discount float64
-	Total    float64
+	Cart        models.Cart
+	Coupon      string
+	CouponInput string
+	Discount    float64
+	Total       float64
 }
 
 func (s *Site) cartPage(w http.ResponseWriter, r *http.Request) {
@@ -64,7 +65,8 @@ func (s *Site) cartPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data.Total = data.Cart.Subtotal
-	if code := r.URL.Query().Get("coupon"); code != "" {
+	data.CouponInput = r.URL.Query().Get("coupon")
+	if code := data.CouponInput; code != "" {
 		var preview struct {
 			Valid     bool    `json:"valid"`
 			Code      string  `json:"code"`
@@ -72,11 +74,16 @@ func (s *Site) cartPage(w http.ResponseWriter, r *http.Request) {
 			Discount  float64 `json:"discount_amount"`
 			TotalKobo int64   `json:"total_kobo"`
 		}
-		if !s.api(w, r, handlers.ValidateCouponHandler(s.pool), map[string]string{"code": code}, &preview) {
-			return
-		}
-		if preview.Valid {
+		failure := callAPI(r, handlers.ValidateCouponHandler(s.pool), map[string]string{"code": code}, &preview)
+		if failure != nil {
+			if failure.Status >= 500 {
+				s.fail(w, r, failure.Status, failure.Message)
+				return
+			}
+			data.Error = failure.Message
+		} else if preview.Valid {
 			data.Coupon, data.Discount, data.Total = preview.Code, preview.Discount, utils.FromKobo(preview.TotalKobo)
+			data.CouponInput = preview.Code
 		} else {
 			data.Error = preview.Reason
 		}
@@ -108,6 +115,9 @@ func (v ordersView) PageURL(page int) string {
 	}
 	if v.Selling {
 		query.Set("selling", "true")
+	}
+	if v.Page.PerPage > 0 {
+		query.Set("per_page", fmt.Sprint(v.Page.PerPage))
 	}
 	return "/shop/orders?" + query.Encode()
 }

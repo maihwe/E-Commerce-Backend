@@ -188,6 +188,56 @@ func TestBrowserFormsRejectMissingTokenAndForeignOrigin(t *testing.T) {
 	}
 }
 
+func TestBrowserCouponPreviewKeepsTheCartUsable(t *testing.T) {
+	f := newBrowserFixture(t, nil)
+	requireStatus(t, f.request(t, f.buyer, "POST", "/shop/cart/items", url.Values{"product_id": {fmt.Sprint(f.product.ID)}, "quantity": {"1"}}), 303)
+	response := f.request(t, f.buyer, "GET", "/shop/cart?coupon=DOESNOTEXIST", nil)
+	requireStatus(t, response, 200)
+	if !strings.Contains(response.Body.String(), "That coupon code is not valid") || !strings.Contains(response.Body.String(), "Browser Widget") {
+		t.Fatal("invalid coupon should leave the cart visible with an explanation")
+	}
+	if _, err := storage.CreateCouponInDB(f.pool, models.Coupon{Code: "SAVE2", DiscountType: models.DiscountFixed, DiscountValue: 2, IsActive: true}); err != nil {
+		t.Fatal(err)
+	}
+	response = f.request(t, f.buyer, "GET", "/shop/cart?coupon=save2", nil)
+	requireStatus(t, response, 200)
+	if !strings.Contains(response.Body.String(), "₦8.00") {
+		t.Fatal("valid coupon should preview the discounted total")
+	}
+	response = f.request(t, f.buyer, "POST", "/shop/cart/checkout", url.Values{"coupon_code": {"SAVE2"}})
+	requireStatus(t, response, 303)
+	id, err := strconv.Atoi(strings.TrimPrefix(response.Header().Get("Location"), "/shop/orders/"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	order, err := storage.GetOrderByIDFromDB(f.pool, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if order.Total != 8 || order.DiscountAmount != 2 || order.CouponCode != "SAVE2" {
+		t.Fatalf("discounted order does not match the preview: %+v", order)
+	}
+}
+
+func TestBrowserCanSaveAnOutOfStockProduct(t *testing.T) {
+	f := newBrowserFixture(t, nil)
+	product, err := storage.CreateProductInDB(f.pool, models.Product{SellerID: f.seller.ID, CategoryID: f.product.CategoryID, Name: "Out of stock widget", Slug: "out-of-stock-widget", Price: 10, Currency: "NGN", IsActive: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := f.request(t, f.buyer, "GET", fmt.Sprintf("/shop/products/%d", product.ID), nil)
+	requireStatus(t, response, 200)
+	if !strings.Contains(response.Body.String(), "Save for later") || strings.Contains(response.Body.String(), `action="/shop/cart/items"`) {
+		t.Fatal("out-of-stock products should be saveable without offering purchase")
+	}
+	requireStatus(t, f.request(t, f.buyer, "POST", "/shop/wishlist/items", url.Values{"product_id": {fmt.Sprint(product.ID)}}), 303)
+	response = f.request(t, f.buyer, "GET", "/shop/wishlist", nil)
+	requireStatus(t, response, 200)
+	if !strings.Contains(response.Body.String(), "Out of stock widget") {
+		t.Fatal("saved product is missing")
+	}
+}
+
 func TestBrowserPaymentFulfilmentAndVerifiedReview(t *testing.T) {
 	var mu sync.Mutex
 	var reference string

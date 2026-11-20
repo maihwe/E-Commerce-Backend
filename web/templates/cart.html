@@ -38,7 +38,7 @@
       <p class="total-row"><span>Total</span><strong>{{money .Total}}</strong></p>
       <form method="get" action="/shop/cart" class="stack">
         <label for="coupon">Discount code</label>
-        <input id="coupon" name="coupon" value="{{.Coupon}}" autocomplete="off">
+        <input id="coupon" name="coupon" value="{{.CouponInput}}" autocomplete="off">
         <button type="submit" class="quiet">Apply code</button>
       </form>
       <form method="post" action="/shop/cart/checkout" class="stack">

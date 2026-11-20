@@ -292,6 +292,12 @@ func (p catalogPage) SortURL(sort string) string {
 func (p catalogPage) PageURL(page int) string {
 
 	values := p.filterQuery()
+	if p.Sort != "" {
+		values.Set("sort", p.Sort)
+	}
+	if p.Page.PerPage > 0 {
+		values.Set("per_page", strconv.Itoa(p.Page.PerPage))
+	}
 
 	values.Set(
 		"page",

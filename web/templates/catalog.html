@@ -154,7 +154,7 @@
 {{if or .HasPrev .HasNext}}
 <nav class="pager">
   {{if .HasPrev}}
-  <a href="{{.PrevURL}}" class="pager-link">Newer</a>
+  <a href="{{.PrevURL}}" class="pager-link">Previous</a>
   {{else}}
   <span></span>
   {{end}}
@@ -162,7 +162,7 @@
   <span class="muted">Page {{.Page.Page}} of {{.Page.TotalPages}}</span>
 
   {{if .HasNext}}
-  <a href="{{.NextURL}}" class="pager-link">Older</a>
+  <a href="{{.NextURL}}" class="pager-link">Next</a>
   {{else}}
   <span></span>
   {{end}}

@@ -1565,11 +1565,13 @@ func ConfirmPaymentByReferenceInDB(
 	// nothing to change. This is not a failure, so the
 	// existing order is returned as it stands.
 	if errors.Is(err, ErrAlreadyPaid) {
-
-		return FindOrderByPaymentReferenceFromDB(
-			pool,
-			reference,
-		)
+		// Read through the transaction that already holds the order lock.
+		// Acquiring another pool connection can deadlock under load.
+		var orderID int
+		if lookupErr := tx.QueryRow(ctx, `SELECT id FROM orders WHERE payment_reference=$1`, reference).Scan(&orderID); lookupErr != nil {
+			return models.Order{}, lookupErr
+		}
+		order, err = getOrderByIDFromDB(ctx, tx, orderID)
 	}
 
 	if err != nil {
