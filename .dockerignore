@@ -1,0 +1,15 @@
+.git
+.env
+.env.*
+!.env.example
+.aws
+.codex
+.agents
+.claude
+__pycache__/
+*.pyc
+*.log
+*.test
+coverage*
+Dockerfile*
+README.md

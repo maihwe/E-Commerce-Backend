@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -70,15 +71,14 @@ func OrderChatHandler(
 		// this server using a signed-in visitor's
 		// cookies.
 		CheckOrigin: func(r *http.Request) bool {
-
-			if len(allowedOrigins) == 0 {
-				return true
-			}
-
 			origin := r.Header.Get("Origin")
 
 			if origin == "" {
 				return true
+			}
+			if len(allowedOrigins) == 0 {
+				parsed, err := url.Parse(origin)
+				return err == nil && parsed.User == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && strings.EqualFold(parsed.Host, r.Host)
 			}
 
 			for _, allowed := range allowedOrigins {

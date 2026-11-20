@@ -20,6 +20,9 @@ func ValidateUserRegistration(
 	if email == "" {
 		return "Email is required"
 	}
+	if len(email) > 254 {
+		return "Email address is too long"
+	}
 
 	_, err := mail.ParseAddress(email)
 
@@ -33,6 +36,9 @@ func ValidateUserRegistration(
 
 	if len(password) < 8 {
 		return "Password must be at least 8 characters"
+	}
+	if len(password) > 72 {
+		return "Password is too long. Use a shorter password."
 	}
 
 	return ""

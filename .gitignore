@@ -62,3 +62,6 @@ pictures/*
 # and machine-specific settings. None of it is part of the
 # application, and some of it is a transcript.
 .claude/
+
+__pycache__/
+*.pyc

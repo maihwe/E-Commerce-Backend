@@ -24,7 +24,13 @@ those two reasons.
 
 ---
 
-## Running it
+## Deployment
+
+The paid Render Blueprint, production setup, operator commands, and Paystack
+activation steps are in [DEPLOYMENT.md](DEPLOYMENT.md). Checkout is disabled by
+default on hosted deployments while merchant activation is unresolved.
+
+## Running it locally
 
 ### In short
 
@@ -512,11 +518,10 @@ Status changes are broadcast into the same room, which is what makes this live
 
 The storefront is served at `/shop`, from this binary and against this database.
 It includes shopping, checkout, orders, reviews, seller stock management, and
-administrative forms. Pages rather than a separate frontend, for one concrete reason:
-sessions live in an in-memory map inside the `storage` package, so a second
-process would hold a map of its own and a sign-in made in a browser would be
-invisible to the API. One process means one map, and one answer to the question
-of who is signed in.
+administrative forms. Browser forms call the existing handlers inside the same
+process. Hosted sessions are persisted in PostgreSQL; local development uses
+the memory store. The chat hub remains process-local, so the Render Blueprint
+uses one web instance.
 
 | Method | Path |
 |---|---|
@@ -983,13 +988,13 @@ readable in one place with no router dependency.
   slug which is looked up in the shop's own list of categories, and an answer
   that is not one of them is discarded. The model cannot add a category and
   cannot write anything a shopper will read.
-- **Two things must be changed before this is exposed publicly:**
-  - the session cookie's `Secure` flag, currently `false` so that it works over
-    local HTTP;
-  - `CHAT_ALLOWED_ORIGINS`, currently empty, which makes the WebSocket accept
-    any origin. A WebSocket is not covered by the browser's same-origin
-    policy, so without this check any website could open a socket to this
-    server using a signed-in visitor's cookies.
+- **Hosted configuration protects sign-in:** staging and production cookies
+  use `Secure`, persistent sessions store token hashes, and sign-in attempts
+  are throttled per account. JSON and browser auth bodies have size limits.
+- **Browser chat defaults to the same origin.** Additional origins must be
+  explicitly listed in `CHAT_ALLOWED_ORIGINS`.
+- **Production payment activation is explicit.** `PAYMENTS_ENABLED=false`
+  keeps checkout disabled. Enabling it in production requires a live key.
 
 ---
 

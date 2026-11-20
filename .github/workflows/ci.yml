@@ -60,6 +60,53 @@ jobs:
       - name: Test
         run: go test ./...
 
+  container:
+    name: Production container and persistent login
+    runs-on: ubuntu-latest
+    needs: [test, database]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable database TLS for the hosted configuration
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj /CN=localhost -keyout "$RUNNER_TEMP/server.key" -out "$RUNNER_TEMP/server.crt" >/dev/null 2>&1
+          docker cp "$RUNNER_TEMP/server.key" "$POSTGRES_CONTAINER:/tmp/server.key"
+          docker cp "$RUNNER_TEMP/server.crt" "$POSTGRES_CONTAINER:/tmp/server.crt"
+          docker exec "$POSTGRES_CONTAINER" chown postgres:postgres /tmp/server.key /tmp/server.crt
+          docker exec "$POSTGRES_CONTAINER" chmod 600 /tmp/server.key
+          docker exec -u postgres "$POSTGRES_CONTAINER" psql -U postgres -c "ALTER SYSTEM SET ssl_cert_file='/tmp/server.crt'" -c "ALTER SYSTEM SET ssl_key_file='/tmp/server.key'" -c "ALTER SYSTEM SET ssl='on'" -c 'SELECT pg_reload_conf()'
+      - name: Build production image
+        run: docker build -t ecommerce-smoke .
+      - name: Apply migrations and verify hosted startup
+        env:
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+        run: |
+          docker run --rm --network host -e DATABASE_URL ecommerce-smoke /app/migrate --all
+          docker run -d --name ecommerce-smoke --network host -e DATABASE_URL ecommerce-smoke
+          python3 scripts/deployment_smoke.py before "$RUNNER_TEMP/session.json"
+          docker stop --time 40 ecommerce-smoke
+          docker start ecommerce-smoke
+          python3 scripts/deployment_smoke.py after "$RUNNER_TEMP/session.json"
+      - name: Container logs
+        if: failure()
+        run: docker logs ecommerce-smoke || true
+      - name: Stop smoke container
+        if: always()
+        run: docker rm -f ecommerce-smoke || true
+
   database:
     name: Tests against PostgreSQL
     runs-on: ubuntu-latest

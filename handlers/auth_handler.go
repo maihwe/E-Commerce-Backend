@@ -7,6 +7,7 @@ package handlers
 // is genuinely about JSON — decoding a body and choosing
 // a status code.
 import (
+	"e-commerce-backend/utils"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -18,7 +19,6 @@ import (
 // RegistrationRequest is the JSON body accepted by
 // the register and login endpoints.
 type RegistrationRequest struct {
-
 	Name string `json:"name"`
 
 	Email string `json:"email"`
@@ -61,11 +61,8 @@ func writeSessionCookie(
 
 			HttpOnly: true,
 
-			// Secure stays false so the cookie also
-			// works over plain HTTP during local
-			// development. It must be set to true
-			// before this runs on a real domain.
-			Secure: false,
+			// Hosted modes use Secure even when TLS ends at Render's proxy.
+			Secure: utils.HostedMode(),
 
 			SameSite: http.SameSiteLaxMode,
 
@@ -96,7 +93,7 @@ func clearSessionCookie(w http.ResponseWriter) {
 
 			HttpOnly: true,
 
-			Secure: false,
+			Secure: utils.HostedMode(),
 
 			SameSite: http.SameSiteLaxMode,
 
@@ -119,18 +116,7 @@ func RegisterHandler(pool *pgxpool.Pool) http.HandlerFunc {
 
 		var request RegistrationRequest
 
-		err := json.NewDecoder(
-			r.Body,
-		).Decode(&request)
-
-		if err != nil {
-
-			http.Error(
-				w,
-				"Invalid JSON",
-				http.StatusBadRequest,
-			)
-
+		if !decodeJSONBody(w, r, &request) {
 			return
 		}
 
@@ -204,18 +190,7 @@ func LoginHandler(pool *pgxpool.Pool) http.HandlerFunc {
 
 		var request RegistrationRequest
 
-		err := json.NewDecoder(
-			r.Body,
-		).Decode(&request)
-
-		if err != nil {
-
-			http.Error(
-				w,
-				"Invalid JSON",
-				http.StatusBadRequest,
-			)
-
+		if !decodeJSONBody(w, r, &request) {
 			return
 		}
 
@@ -224,6 +199,11 @@ func LoginHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			request.Email,
 			request.Password,
 		)
+		if errors.Is(err, ErrLoginRateLimited) {
+			w.Header().Set("Retry-After", "60")
+			writeError(w, http.StatusTooManyRequests, err.Error())
+			return
+		}
 
 		if errors.Is(err, ErrInvalidCredentials) {
 
@@ -288,7 +268,10 @@ func LogoutHandler(pool *pgxpool.Pool) http.HandlerFunc {
 		// is safe whether or not the request carried one,
 		// which covers somebody who has already signed
 		// out and is asking again.
-		EndSession(w, r)
+		if err := EndSession(w, r); err != nil {
+			writeError(w, http.StatusServiceUnavailable, "Could not sign out. Please try again.")
+			return
+		}
 
 		json.NewEncoder(w).Encode(
 			map[string]string{

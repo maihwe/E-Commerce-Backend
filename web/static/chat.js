@@ -57,11 +57,12 @@
     event.preventDefault();
     const body = input.value.trim();
     if (!body || !socket || socket.readyState !== WebSocket.OPEN) return;
-    if (new TextEncoder().encode(body).length > 4000) {
+    const payload = JSON.stringify({body});
+    if (new TextEncoder().encode(payload).length > 4096) {
       status.textContent = 'Please shorten your message.';
       return;
     }
-    socket.send(JSON.stringify({body}));
+    socket.send(payload);
     input.value = '';
   });
   addEventListener('pagehide', () => {

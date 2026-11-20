@@ -2,13 +2,8 @@
 // the JSON API exposes, rendered as pages a phone browser
 // can use.
 //
-// It is part of this binary rather than a separate
-// frontend for one concrete reason. Sessions live in an
-// in-memory map inside the storage package, so a second
-// process would hold a session map of its own, and a
-// sign-in made in the browser would be invisible to the
-// API. One process means one map, and one answer to the
-// question of who is signed in.
+// It shares this binary's handlers and chat hub. Hosted sessions use
+// PostgreSQL; local development can use the in-memory session store.
 //
 // The pages are mounted under /shop because they cannot
 // share a path with the API. Every meaningful path is

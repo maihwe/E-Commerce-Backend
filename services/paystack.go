@@ -3,6 +3,7 @@ package services
 import (
 	"bytes"
 	"context"
+	"e-commerce-backend/utils"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -50,6 +51,10 @@ type PaystackClient struct {
 // with a clear message rather than the program refusing
 // to start.
 func NewPaystackClientFromEnv() *PaystackClient {
+	secret := os.Getenv("PAYSTACK_SECRET_KEY")
+	if !utils.OnlinePaymentsEnabled() {
+		secret = ""
+	}
 
 	baseURL := os.Getenv("PAYSTACK_BASE_URL")
 
@@ -58,7 +63,7 @@ func NewPaystackClientFromEnv() *PaystackClient {
 	}
 
 	return &PaystackClient{
-		SecretKey: os.Getenv("PAYSTACK_SECRET_KEY"),
+		SecretKey: secret,
 
 		BaseURL: strings.TrimRight(baseURL, "/"),
 

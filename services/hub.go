@@ -229,3 +229,20 @@ func (hub *Hub) RoomSize(orderID int) int {
 
 	return len(hub.rooms[orderID])
 }
+
+func (hub *Hub) Close() {
+	hub.mu.Lock()
+	clients := make([]*Client, 0)
+	for _, room := range hub.rooms {
+		for client := range room {
+			clients = append(clients, client)
+		}
+	}
+	hub.rooms = make(map[int]map[*Client]bool)
+	hub.mu.Unlock()
+	for _, client := range clients {
+		if client.Conn != nil {
+			client.Conn.Close()
+		}
+	}
+}

@@ -1,16 +1,22 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"e-commerce-backend/database"
 	"e-commerce-backend/handlers"
 	"e-commerce-backend/pictures"
 	"e-commerce-backend/services"
+	"e-commerce-backend/storage"
+	"e-commerce-backend/utils"
 	"e-commerce-backend/web"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -25,6 +31,11 @@ import (
 // still naming each route in one readable place, rather
 // than splitting paths apart by hand inside every handler.
 func main() {
+	if err := utils.ValidateDeployment(); err != nil {
+		log.Fatal(err)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
 	pool, err := database.Connect()
 
@@ -36,6 +47,16 @@ func main() {
 	}
 
 	defer pool.Close()
+	if utils.HostedMode() {
+		migrationCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		migrationErr := database.ApplyMigrations(migrationCtx, pool)
+		cancel()
+		if migrationErr != nil {
+			log.Fatal(migrationErr)
+		}
+		storage.UsePostgresSessions(pool)
+	}
+	go storage.RunSessionCleanup(ctx)
 
 	log.Println("connected to the database")
 
@@ -48,7 +69,7 @@ func main() {
 	if !paystack.HasSecretKey() {
 
 		log.Println(
-			"PAYSTACK_SECRET_KEY is not set: payment endpoints will fail, everything else works",
+			"online payment initialization is disabled or PAYSTACK_SECRET_KEY is not configured; the storefront remains available",
 		)
 	}
 
@@ -80,7 +101,7 @@ func main() {
 	if len(chatOrigins) == 0 {
 
 		log.Println(
-			"CHAT_ALLOWED_ORIGINS is not set: the chat socket will accept any origin. Set it before exposing this server publicly.",
+			"CHAT_ALLOWED_ORIGINS is not set: browser chat is restricted to the same origin.",
 		)
 	}
 
@@ -109,11 +130,8 @@ func main() {
 
 	registerAdminRoutes(mux, pool)
 
-	// The storefront is a second view of the same
-	// marketplace, and it is served by this process rather
-	// than a separate one because the session map lives in
-	// memory here. A second process would have a map of
-	// its own and would not recognise anybody's sign-in.
+	// The storefront reuses these handlers and this chat hub. Hosted
+	// sessions persist in PostgreSQL; broadcasts stay in this process.
 	err = web.RegisterWebRoutes(mux, pool, paystack, hub)
 
 	if err != nil {
@@ -188,6 +206,12 @@ func main() {
 	mux.HandleFunc(
 		"GET /health",
 		func(w http.ResponseWriter, r *http.Request) {
+			pingCtx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+			defer cancel()
+			if err := pool.Ping(pingCtx); err != nil {
+				http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+				return
+			}
 
 			w.Header().Set(
 				"Content-Type",
@@ -211,27 +235,35 @@ func main() {
 
 		Handler: mux,
 
-		// Timeouts are set so that a slow or idle client
-		// cannot hold a connection open indefinitely.
-		//
-		// WriteTimeout is deliberately left at zero. The
-		// chat socket stays open for as long as somebody
-		// is watching an order, and a write deadline
-		// would cut every conversation off partway
-		// through. The per-frame deadlines in the chat
-		// handler cover that connection instead.
+		// HTTP requests have bounded deadlines. Upgraded chat connections
+		// set their own per-frame deadlines after the handshake.
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
 
 		IdleTimeout: 120 * time.Second,
 	}
 
 	log.Printf("listening on %s", server.Addr)
+	shutdownDone := make(chan struct{})
+	go func() {
+		<-ctx.Done()
+		defer close(shutdownDone)
+		hub.Close()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			log.Printf("shutdown: %v", err)
+			server.Close()
+		}
+	}()
 
 	err = server.ListenAndServe()
 
-	if err != nil {
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("server stopped: %v", err)
 	}
+	<-shutdownDone
 }
 
 // registerAuthRoutes wires registration, sign in, sign

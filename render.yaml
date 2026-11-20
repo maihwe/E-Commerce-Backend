@@ -1,0 +1,36 @@
+# Paid baseline. Review Render's cost estimate before creation.
+# Online payments stay disabled until merchant activation is complete.
+services:
+  - type: web
+    name: ecommerce-backend
+    runtime: docker
+    plan: 0.5c-512mb
+    region: frankfurt
+    numInstances: 1
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    preDeployCommand: /app/migrate --all
+    maxShutdownDelaySeconds: 45
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: PAYMENTS_ENABLED
+        value: "false"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ecommerce-db
+          property: connectionString
+      - key: PICTURES_DIR
+        value: /app/pictures
+
+databases:
+  - name: ecommerce-db
+    plan: 0.1c-256mb
+    region: frankfurt
+    postgresMajorVersion: "16"
+    diskSizeGB: 1
+    databaseName: ecommerce
+    user: ecommerce
+    ipAllowList: []

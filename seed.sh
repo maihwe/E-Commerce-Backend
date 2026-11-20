@@ -19,6 +19,19 @@ set -eu
 
 BASE=${BASE:-http://localhost:8080}
 
+case "$BASE" in
+    http://localhost:*|http://127.0.0.1:*) ;;
+    *)
+        if [ -z "${SEED_EMAIL:-}" ] || [ -z "${SEED_PASSWORD:-}" ] || [ "${SEED_PASSWORD:-}" = password123 ]; then
+            echo "Remote seeding requires SEED_EMAIL and a private SEED_PASSWORD."
+            exit 1
+        fi
+        ;;
+esac
+SEED_EMAIL=${SEED_EMAIL:-stockroom@example.com}
+SEED_PASSWORD=${SEED_PASSWORD:-password123}
+SEED_NAME=${SEED_NAME:-Stockroom}
+
 REPO=${REPO_DIR:-$(CDPATH= cd "$(dirname "$0")" && pwd)}
 
 for TOOL in curl jq; do
@@ -53,11 +66,18 @@ if [ ! -s "$SEED_TMP/list" ]; then
     exit 1
 fi
 
+if ! curl -sSf -m 5 "$BASE/health" > /dev/null; then
+    echo "The server is not answering on $BASE."
+    exit 1
+fi
+
 # A fresh database has no seller. Registration returns 409
 # on later runs; every other failure must stop the seed.
+REGISTER=$(jq -nc --arg name "$SEED_NAME" --arg email "$SEED_EMAIL" --arg password "$SEED_PASSWORD" \
+    '{name:$name,email:$email,password:$password,role:"seller"}')
 STATUS=$(curl -sS -m 10 -o "$SEED_TMP/response" -w '%{http_code}' \
     -X POST "$BASE/register" -H 'Content-Type: application/json' \
-    -d '{"name":"Stockroom","email":"stockroom@example.com","password":"password123","role":"seller"}')
+    -d "$REGISTER")
 
 case "$STATUS" in
     201|409) ;;
@@ -68,18 +88,13 @@ case "$STATUS" in
         ;;
 esac
 
-if ! curl -sSf -m 5 "$BASE/health" > /dev/null; then
-    echo "The server is not answering on $BASE."
-    exit 1
-fi
-
 # The body is built by jq rather than by interpolating into a
 # string: half these names carry apostrophes, ampersands and
 # emoji, and a quoting mistake would quietly create a listing
 # with a mangled name rather than fail.
 LOGIN=$(jq -nc \
-    --arg email stockroom@example.com \
-    --arg password password123 \
+    --arg email "$SEED_EMAIL" \
+    --arg password "$SEED_PASSWORD" \
     '{email:$email,password:$password}')
 
 curl -fsS -m 10 -o /dev/null -c "$JAR" -X POST "$BASE/login" \
@@ -91,7 +106,7 @@ curl -fsS -m 10 -o /dev/null -c "$JAR" -X POST "$BASE/login" \
 # failed sign in would look exactly like a run that created
 # nothing.
 if ! curl -fsS -m 10 -b "$JAR" "$BASE/me" \
-    | jq -e '.email == "stockroom@example.com" and (.role == "seller" or .role == "admin")' >/dev/null; then
+    | jq -e --arg email "$SEED_EMAIL" '.email == ($email | ascii_downcase) and (.role == "seller" or .role == "admin")' >/dev/null; then
 
     echo "The seller sign in did not take. Nothing created."
     exit 1

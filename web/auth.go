@@ -129,6 +129,13 @@ func (s *Site) loginSubmit(
 		email,
 		password,
 	)
+	if errors.Is(err, handlers.ErrLoginRateLimited) {
+		w.Header().Set("Retry-After", "60")
+		data := loginPage{base: s.baseFor(r, "Sign in", "account"), Email: email, Next: next}
+		data.Error = err.Error()
+		s.render(w, http.StatusTooManyRequests, loginFile, data)
+		return
+	}
 
 	if errors.Is(err, handlers.ErrInvalidCredentials) {
 
@@ -298,7 +305,10 @@ func (s *Site) logout(
 	r *http.Request,
 ) {
 
-	handlers.EndSession(w, r)
+	if err := handlers.EndSession(w, r); err != nil {
+		s.fail(w, r, http.StatusServiceUnavailable, "Could not sign out. Please try again.")
+		return
+	}
 
 	http.Redirect(w, r, "/shop", http.StatusSeeOther)
 }

@@ -234,6 +234,12 @@ func AuthenticateUser(
 	email string,
 	password string,
 ) (models.User, error) {
+	if len(email) > 254 {
+		return models.User{}, ErrInvalidCredentials
+	}
+	if !signInAttempts.allow(email, time.Now()) {
+		return models.User{}, ErrLoginRateLimited
+	}
 
 	user, err := storage.GetUserByEmailFromDB(
 		pool,
@@ -286,7 +292,7 @@ func StartSession(
 
 	expiresAt := time.Now().Add(sessionLifetime)
 
-	storage.CreateSession(
+	err = storage.CreateSession(
 		models.Session{
 			Token: token,
 
@@ -295,6 +301,9 @@ func StartSession(
 			ExpiresAt: expiresAt,
 		},
 	)
+	if err != nil {
+		return err
+	}
 
 	writeSessionCookie(w, token, expiresAt)
 
@@ -312,15 +321,18 @@ func StartSession(
 func EndSession(
 	w http.ResponseWriter,
 	r *http.Request,
-) {
+) error {
 
 	cookie, err := r.Cookie(sessionCookieName)
 
 	if err == nil {
-		storage.DeleteSession(cookie.Value)
+		if err := storage.DeleteSession(cookie.Value); err != nil {
+			return err
+		}
 	}
 
 	clearSessionCookie(w)
+	return nil
 }
 
 // ValidationError is a complaint about what somebody
@@ -382,6 +394,9 @@ func RegisterAccount(
 		return models.User{}, ValidationError{
 			Message: "Name is required",
 		}
+	}
+	if len(name) > 200 {
+		return models.User{}, ValidationError{Message: "Name is too long"}
 	}
 
 	validationError := utils.ValidateUserRegistration(
