@@ -250,6 +250,9 @@ func handleWebhookEventInTx(
 	switch input.EventType {
 
 	case models.PaystackEventChargeSuccess:
+		if input.Currency != "" && input.Currency != "NGN" {
+			return models.WebhookOutcomeFailed, fmt.Errorf("%w: unsupported payment currency", ErrAmountMismatch)
+		}
 
 		// A success event must carry a reference and a
 		// positive amount. Anything else is malformed,

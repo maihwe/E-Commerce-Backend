@@ -7,7 +7,6 @@ import "time"
 // The row is written before any work is done, which is
 // what makes a retry harmless.
 type WebhookEvent struct {
-
 	ID int `json:"id"`
 
 	// Provider is 'paystack' for now.
@@ -119,6 +118,7 @@ type PaystackWebhookInput struct {
 	// ProviderStatus is the status inside the data
 	// object, usually "success" or "failed".
 	ProviderStatus string
+	Currency       string
 
 	// Payload is the complete original request body,
 	// kept for later inspection.

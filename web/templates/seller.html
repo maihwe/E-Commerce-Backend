@@ -1,0 +1,16 @@
+{{define "content"}}
+<section class="pad">
+  <h1>Your listings</h1>
+  <div class="actions"><a class="btn" href="/shop/seller/products/new">Create listing</a><a href="/shop/orders?selling=true">Orders to fulfil</a></div>
+  {{range .Page.Data}}
+  <article class="line-item">
+    <div><h2><a href="/shop/products/{{.ID}}">{{.Name}}</a></h2><p>{{money .Price}} · {{.StockAvailable}} in stock · {{if .IsActive}}Active{{else}}Withdrawn{{end}}</p></div>
+    <div class="actions">
+      <a class="btn quiet" href="/shop/seller/products/{{.ID}}/edit">Edit / restock</a>
+      {{if .IsActive}}<form method="post" action="/shop/seller/products/{{.ID}}/archive"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><button class="link" type="submit">Withdraw</button></form>{{end}}
+    </div>
+  </article>
+  {{else}}<p class="muted">Create your first listing, then add stock to make it available to shoppers.</p>{{end}}
+  <nav class="actions" aria-label="Listing pages">{{if gt .Page.Page 1}}<a href="/shop/seller?page={{dec .Page.Page}}">Previous</a>{{end}}<span>Page {{.Page.Page}} of {{.Page.TotalPages}}</span>{{if lt .Page.Page .Page.TotalPages}}<a href="/shop/seller?page={{inc .Page.Page}}">Next</a>{{end}}</nav>
+</section>
+{{end}}

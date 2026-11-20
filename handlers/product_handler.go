@@ -20,7 +20,6 @@ import (
 // a listing edit set a stock number would give the
 // project a second, contradictory source of truth.
 type productRequest struct {
-
 	CategoryID int `json:"category_id"`
 
 	Name string `json:"name"`
@@ -548,10 +547,10 @@ func buildProduct(
 		currency = "NGN"
 	}
 
-	if len(currency) != 3 {
+	if currency != "NGN" {
 
 		return models.Product{},
-			"Currency must be a three-letter code"
+			"This marketplace accepts NGN prices only"
 	}
 
 	isActive := true

@@ -6,6 +6,7 @@ import (
 	"e-commerce-backend/models"
 	"e-commerce-backend/utils"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -70,10 +71,8 @@ func AddCartItemInDB(
 	quantity int,
 ) error {
 
-	ctx := context.Background()
-
-	_, err := pool.Exec(
-		ctx,
+	_, err := mutateCartInDB(
+		pool, cartID,
 		`
 		INSERT INTO cart_items (cart_id, product_id, quantity)
 		VALUES ($1, $2, $3)
@@ -89,7 +88,7 @@ func AddCartItemInDB(
 		return err
 	}
 
-	return touchCartInDB(pool, cartID)
+	return nil
 }
 
 // SetCartItemQuantityInDB replaces the quantity of an item
@@ -101,10 +100,8 @@ func SetCartItemQuantityInDB(
 	quantity int,
 ) (bool, error) {
 
-	ctx := context.Background()
-
-	tag, err := pool.Exec(
-		ctx,
+	tag, err := mutateCartInDB(
+		pool, cartID,
 		`
 		UPDATE cart_items
 		SET quantity = $1
@@ -124,7 +121,7 @@ func SetCartItemQuantityInDB(
 		return false, nil
 	}
 
-	return true, touchCartInDB(pool, cartID)
+	return true, nil
 }
 
 // RemoveCartItemInDB takes an item out of the cart.
@@ -134,10 +131,8 @@ func RemoveCartItemInDB(
 	productID int,
 ) (bool, error) {
 
-	ctx := context.Background()
-
-	tag, err := pool.Exec(
-		ctx,
+	tag, err := mutateCartInDB(
+		pool, cartID,
 		`
 		DELETE FROM cart_items
 		WHERE cart_id = $1
@@ -155,7 +150,7 @@ func RemoveCartItemInDB(
 		return false, nil
 	}
 
-	return true, touchCartInDB(pool, cartID)
+	return true, nil
 }
 
 // ClearCartInDB empties a cart.
@@ -164,10 +159,8 @@ func ClearCartInDB(
 	cartID int,
 ) error {
 
-	ctx := context.Background()
-
-	_, err := pool.Exec(
-		ctx,
+	_, err := mutateCartInDB(
+		pool, cartID,
 		`DELETE FROM cart_items WHERE cart_id = $1`,
 		cartID,
 	)
@@ -176,30 +169,37 @@ func ClearCartInDB(
 		return err
 	}
 
-	return touchCartInDB(pool, cartID)
+	return nil
 }
 
-// touchCartInDB records that the cart changed.
-//
-// The carts table keeps an updated_at so that abandoned
-// carts can be found later, which is the kind of thing a
-// reminder email would be built on.
-func touchCartInDB(
+// mutateCartInDB coordinates cart changes with checkout and updates
+// the cart timestamp in the same transaction as the item change.
+func mutateCartInDB(
 	pool *pgxpool.Pool,
 	cartID int,
-) error {
-
-	_, err := pool.Exec(
-		context.Background(),
-		`
-		UPDATE carts
-		SET updated_at = NOW()
-		WHERE id = $1
-		`,
-		cartID,
-	)
-
-	return err
+	query string,
+	args ...any,
+) (pgconn.CommandTag, error) {
+	ctx := context.Background()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return pgconn.CommandTag{}, err
+	}
+	defer tx.Rollback(ctx)
+	// Checkout takes this same lock before reading any line. Cart edits
+	// therefore occur wholly before or wholly after an order snapshot.
+	var lockedID int
+	if err := tx.QueryRow(ctx, `SELECT id FROM carts WHERE id = $1 FOR UPDATE`, cartID).Scan(&lockedID); err != nil {
+		return pgconn.CommandTag{}, err
+	}
+	tag, err := tx.Exec(ctx, query, args...)
+	if err != nil {
+		return tag, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE carts SET updated_at = NOW() WHERE id = $1`, cartID); err != nil {
+		return tag, err
+	}
+	return tag, tx.Commit(ctx)
 }
 
 // GetCartFromDB reads a cart with its items.
@@ -282,6 +282,7 @@ func GetCartFromDB(
 			&item.Product.Name,
 			&item.Product.Slug,
 			&item.Product.Description,
+			&item.Product.ImagePath,
 			&item.Product.Price,
 			&item.Product.Currency,
 			&item.Product.IsActive,

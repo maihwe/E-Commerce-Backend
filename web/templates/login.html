@@ -9,6 +9,7 @@
   {{end}}
 
   <form method="post" action="/shop/login" class="stack">
+    <input type="hidden" name="csrf_token" value="{{.CSRF}}">
 
     <!--
       Carried through the form rather than left in the

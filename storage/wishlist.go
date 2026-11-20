@@ -111,6 +111,7 @@ func ListWishlistFromDB(
 			&item.Product.Name,
 			&item.Product.Slug,
 			&item.Product.Description,
+			&item.Product.ImagePath,
 			&item.Product.Price,
 			&item.Product.Currency,
 			&item.Product.IsActive,

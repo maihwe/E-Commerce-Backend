@@ -15,11 +15,23 @@
 # Safe to run twice. A listing that already exists is refused
 # by the unique slug and reported as a skip.
 
+set -eu
+
 BASE=${BASE:-http://localhost:8080}
 
-REPO=${REPO_DIR:-/home/student/E-Commerce-Backend}
+REPO=${REPO_DIR:-$(CDPATH= cd "$(dirname "$0")" && pwd)}
 
-JAR=/tmp/ecb-seed.jar
+for TOOL in curl jq; do
+    if ! command -v "$TOOL" >/dev/null 2>&1; then
+        echo "$TOOL is required to seed the demo catalog."
+        exit 1
+    fi
+done
+
+SEED_TMP=$(mktemp -d /tmp/ecb-seed.XXXXXX)
+trap 'rm -rf "$SEED_TMP"' EXIT
+trap 'exit 1' HUP INT TERM
+JAR=$SEED_TMP/cookies
 
 if [ ! -f "$REPO/stock.sh" ]; then
     echo "No stock.sh under $REPO."
@@ -34,12 +46,27 @@ fi
 # rather than at the start of one, so the pattern matches it
 # anywhere on the line.
 awk '/<<.LIST./{f=1;next} /^LIST$/{f=0} f' \
-    "$REPO/stock.sh" > /tmp/ecb-list.txt
+    "$REPO/stock.sh" > "$SEED_TMP/list"
 
-if [ ! -s /tmp/ecb-list.txt ]; then
+if [ ! -s "$SEED_TMP/list" ]; then
     echo "Could not read the listing table."
     exit 1
 fi
+
+# A fresh database has no seller. Registration returns 409
+# on later runs; every other failure must stop the seed.
+STATUS=$(curl -sS -m 10 -o "$SEED_TMP/response" -w '%{http_code}' \
+    -X POST "$BASE/register" -H 'Content-Type: application/json' \
+    -d '{"name":"Stockroom","email":"stockroom@example.com","password":"password123","role":"seller"}')
+
+case "$STATUS" in
+    201|409) ;;
+    *)
+        echo "Could not create the demo seller (HTTP $STATUS)."
+        cat "$SEED_TMP/response"
+        exit 1
+        ;;
+esac
 
 if ! curl -sSf -m 5 "$BASE/health" > /dev/null; then
     echo "The server is not answering on $BASE."
@@ -55,7 +82,7 @@ LOGIN=$(jq -nc \
     --arg password password123 \
     '{email:$email,password:$password}')
 
-curl -sS -o /dev/null -c "$JAR" -X POST "$BASE/login" \
+curl -fsS -m 10 -o /dev/null -c "$JAR" -X POST "$BASE/login" \
     -H 'Content-Type: application/json' \
     -d "$LOGIN"
 
@@ -63,8 +90,8 @@ curl -sS -o /dev/null -c "$JAR" -X POST "$BASE/login" \
 # who we are before any listing is attempted. Without this a
 # failed sign in would look exactly like a run that created
 # nothing.
-if ! curl -sS -b "$JAR" "$BASE/me" \
-    | grep -q 'stockroom@example.com'; then
+if ! curl -fsS -m 10 -b "$JAR" "$BASE/me" \
+    | jq -e '.email == "stockroom@example.com" and (.role == "seller" or .role == "admin")' >/dev/null; then
 
     echo "The seller sign in did not take. Nothing created."
     exit 1
@@ -87,27 +114,37 @@ while IFS='|' read -r FILE CAT NAME PRICE MATCH; do
         continue
     fi
 
+    # Check the exact slug before creating anything. A server
+    # error must never be reported as an existing listing.
+    curl -fsS -m 10 -G -b "$JAR" "$BASE/products" \
+        --data-urlencode "q=$NAME" \
+        --data-urlencode 'include_inactive=true' \
+        --data-urlencode 'per_page=100' > "$SEED_TMP/products"
+
+    if jq -e --arg slug "$SLUG" '.data | any(.slug == $slug)' \
+        "$SEED_TMP/products" >/dev/null; then
+        echo "  already     $SLUG"
+        SKIPPED=$((SKIPPED + 1))
+        continue
+    fi
+
     BODY=$(jq -nc \
         --arg name "$NAME" \
         --argjson category "$CAT" \
         --argjson price "$PRICE" \
         '{category_id:$category,name:$name,price:$price,currency:"NGN"}')
 
-    ID=$(curl -sS -b "$JAR" -X POST "$BASE/products" \
+    curl -fsS -m 10 -b "$JAR" -X POST "$BASE/products" \
         -H 'Content-Type: application/json' \
-        -d "$BODY" < /dev/null \
-        | jq -r '.id // empty')
+        -d "$BODY" < /dev/null > "$SEED_TMP/response"
 
-    if [ -z "$ID" ]; then
-        echo "  already     $SLUG"
-        SKIPPED=$((SKIPPED + 1))
-        continue
-    fi
+    ID=$(jq -er '.id' "$SEED_TMP/response")
+
 
     # Ten of each, so a listing somebody clicks is not
     # immediately sold out. Stock is a ledger, so this is a
     # movement rather than a number being set.
-    curl -sS -o /dev/null -b "$JAR" -X POST \
+    curl -fsS -m 10 -o /dev/null -b "$JAR" -X POST \
         "$BASE/products/$ID/restock" \
         -H 'Content-Type: application/json' \
         -d '{"quantity":10}' < /dev/null
@@ -116,7 +153,7 @@ while IFS='|' read -r FILE CAT NAME PRICE MATCH; do
 
     CREATED=$((CREATED + 1))
 
-done < /tmp/ecb-list.txt
+done < "$SEED_TMP/list"
 
 echo
 echo "$CREATED created, $SKIPPED already there"

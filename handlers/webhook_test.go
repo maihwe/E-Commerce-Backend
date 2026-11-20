@@ -29,7 +29,6 @@ const webhookTestSecret = "sk_test_webhook_signature_only"
 // paid for, which is what every test in this file needs
 // before it can post a webhook.
 type webhookFixture struct {
-
 	pool *pgxpool.Pool
 
 	buyer models.User
@@ -295,7 +294,7 @@ func chargeSuccessBody(
 ) []byte {
 
 	return []byte(fmt.Sprintf(
-		`{"event":"charge.success","data":{"id":%d,"reference":%q,"amount":%d,"status":"success"}}`,
+		`{"event":"charge.success","data":{"id":%d,"reference":%q,"amount":%d,"currency":"NGN","status":"success"}}`,
 		eventID,
 		reference,
 		amountKobo,

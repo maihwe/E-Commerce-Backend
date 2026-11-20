@@ -84,6 +84,17 @@ func (client *Client) Send() <-chan []byte {
 	return client.send
 }
 
+// Every message, including an error notice, goes through the single
+// connection writer. A slow recipient cannot block another client.
+func (client *Client) Enqueue(payload []byte) bool {
+	select {
+	case client.send <- payload:
+		return true
+	default:
+		return false
+	}
+}
+
 // NewHub creates an empty hub.
 func NewHub() *Hub {
 

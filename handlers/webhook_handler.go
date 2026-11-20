@@ -37,7 +37,8 @@ type paystackWebhookData struct {
 	Reference string `json:"reference"`
 
 	// Amount is in kobo, the smallest unit of the Naira.
-	Amount int64 `json:"amount"`
+	Amount   int64  `json:"amount"`
+	Currency string `json:"currency"`
 
 	Status string `json:"status"`
 }
@@ -179,6 +180,7 @@ func PaystackWebhookHandler(
 			Reference: payload.Data.Reference,
 
 			AmountKobo: payload.Data.Amount,
+			Currency:   payload.Data.Currency,
 
 			ProviderStatus: payload.Data.Status,
 

@@ -31,6 +31,7 @@
         which is a way of signing people out at will.
       -->
       <form method="post" action="/shop/logout" class="inline">
+        <input type="hidden" name="csrf_token" value="{{.CSRF}}">
         <button type="submit" class="link">Sign out</button>
       </form>
     </div>
@@ -38,6 +39,17 @@
     <a class="account" href="/shop/login">Sign in</a>
     {{end}}
   </div>
+
+  <nav class="shop-nav" aria-label="Shop navigation">
+    <a href="/shop"{{if eq .Nav "shop"}} aria-current="page"{{end}}>Shop</a>
+    {{if .SignedIn}}
+    <a href="/shop/cart"{{if eq .Nav "cart"}} aria-current="page"{{end}}>Cart</a>
+    <a href="/shop/wishlist"{{if eq .Nav "wishlist"}} aria-current="page"{{end}}>Saved</a>
+    <a href="/shop/orders"{{if eq .Nav "orders"}} aria-current="page"{{end}}>Orders</a>
+    {{if .IsSeller}}<a href="/shop/seller"{{if eq .Nav "seller"}} aria-current="page"{{end}}>Sell</a>{{end}}
+    {{if .IsAdmin}}<a href="/shop/admin"{{if eq .Nav "admin"}} aria-current="page"{{end}}>Admin</a>{{end}}
+    {{end}}
+  </nav>
 
   <!--
     A plain GET form. It needs no JavaScript, and the
@@ -61,7 +73,7 @@
 </main>
 
 <footer class="site-footer">
-  <p>Prices in naira. Stock is counted from the inventory ledger rather than stored.</p>
+  <p>Mart · Prices in Nigerian naira.</p>
 </footer>
 
 </body>

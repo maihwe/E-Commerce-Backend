@@ -50,6 +50,21 @@
   <p class="description">{{.Product.Description}}</p>
   {{end}}
 
+  {{if and .Product.IsActive .InStock}}
+  {{if .SignedIn}}
+  <div class="actions">
+    <form method="post" action="/shop/cart/items" class="quantity-form">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <input type="hidden" name="product_id" value="{{.Product.ID}}">
+      <label for="buy-quantity">Quantity</label><input id="buy-quantity" type="number" name="quantity" min="1" max="{{.Product.StockAvailable}}" value="1" required>
+      <button type="submit">Add to cart</button>
+    </form>
+    <form method="post" action="/shop/wishlist/items"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><input type="hidden" name="product_id" value="{{.Product.ID}}"><button class="quiet" type="submit">Save for later</button></form>
+  </div>
+  {{else}}<a class="btn" href="/shop/login?next=/shop/products/{{.Product.ID}}">Sign in to shop</a>{{end}}
+  {{end}}
+  {{if or .OwnsProduct .IsAdmin}}<p><a href="/shop/seller/products/{{.Product.ID}}/edit">Edit listing and stock</a></p>{{end}}
+
   {{if .Seller.ID}}
   <p class="muted small">Listed by {{.Seller.Name}}</p>
   {{end}}
@@ -68,6 +83,21 @@
   {{end}}
 
 </article>
+
+<section class="pad reviews">
+  <h2>Customer reviews</h2>
+  {{range .Reviews}}<article class="review panel"><strong>{{.ReviewerName}}</strong><p>{{reviewStars .Rating}} {{if .VerifiedPurchase}}· Verified purchase{{end}}</p><h3>{{.Title}}</h3><p>{{.Body}}</p></article>{{else}}<p class="muted">No reviews yet.</p>{{end}}
+  {{if .SignedIn}}
+  <form class="stack panel narrow" method="post" action="/shop/products/{{.Product.ID}}/reviews{{if .OwnReview}}/update{{end}}">
+    <h3>{{if .OwnReview}}Edit your review{{else}}Write a review{{end}}</h3><input type="hidden" name="csrf_token" value="{{.CSRF}}">
+    <label for="review-rating">Rating (1–5)</label><input id="review-rating" type="number" min="1" max="5" name="rating" value="{{if .OwnReview}}{{.OwnReview.Rating}}{{else}}5{{end}}" required>
+    <label for="review-title">Title</label><input id="review-title" name="title" maxlength="200" value="{{if .OwnReview}}{{.OwnReview.Title}}{{end}}">
+    <label for="review-body">Review</label><textarea id="review-body" name="body" maxlength="5000">{{if .OwnReview}}{{.OwnReview.Body}}{{end}}</textarea>
+    <button type="submit">Save review</button>
+  </form>
+  {{if .OwnReview}}<form method="post" action="/shop/products/{{.Product.ID}}/reviews/remove"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><button class="link" type="submit">Delete your review</button></form>{{end}}
+  {{else}}<a href="/shop/login?next=/shop/products/{{.Product.ID}}">Sign in to write a review</a>{{end}}
+</section>
 
 {{if .Related}}
 <!--

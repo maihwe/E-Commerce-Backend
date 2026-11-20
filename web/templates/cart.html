@@ -1,0 +1,57 @@
+{{define "content"}}
+<section class="pad">
+  <h1>Your cart</h1>
+  {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
+  {{if .Cart.Items}}
+  <div class="commerce-layout">
+    <div>
+      {{range .Cart.Items}}
+      <article class="line-item">
+        <div>
+          <h2><a href="/shop/products/{{.ProductID}}">{{.Product.Name}}</a></h2>
+          <p>{{money .Product.Price}} each · {{.StockAvailable}} in stock</p>
+          <strong>{{money .LineTotal}}</strong>
+        </div>
+        <div class="actions">
+          <form method="post" action="/shop/cart/items/{{.ProductID}}/update" class="quantity-form">
+            <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+            <label for="quantity-{{.ProductID}}">Quantity</label>
+            <input id="quantity-{{.ProductID}}" type="number" name="quantity" min="1" max="{{.StockAvailable}}" value="{{.Quantity}}" required>
+            <button type="submit">Update</button>
+          </form>
+          <form method="post" action="/shop/cart/items/{{.ProductID}}/remove">
+            <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+            <button class="link" type="submit">Remove</button>
+          </form>
+        </div>
+      </article>
+      {{end}}
+      <form method="post" action="/shop/cart/clear">
+        <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+        <button class="link" type="submit">Empty cart</button>
+      </form>
+    </div>
+    <aside class="summary panel">
+      <h2>Order summary</h2>
+      <p class="total-row"><span>Subtotal</span><strong>{{money .Cart.Subtotal}}</strong></p>
+      {{if .Coupon}}<p class="total-row"><span>{{.Coupon}}</span><strong>−{{money .Discount}}</strong></p>{{end}}
+      <p class="total-row"><span>Total</span><strong>{{money .Total}}</strong></p>
+      <form method="get" action="/shop/cart" class="stack">
+        <label for="coupon">Discount code</label>
+        <input id="coupon" name="coupon" value="{{.Coupon}}" autocomplete="off">
+        <button type="submit" class="quiet">Apply code</button>
+      </form>
+      <form method="post" action="/shop/cart/checkout" class="stack">
+        <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+        <input type="hidden" name="coupon_code" value="{{.Coupon}}">
+        <p class="muted">Place your order, then continue to payment. Stock is checked again when you order.</p>
+        <button type="submit">Place order</button>
+      </form>
+    </aside>
+  </div>
+  {{else}}
+  <p class="muted">Your cart is empty. Find something you like in the shop.</p>
+  <a class="btn" href="/shop">Browse products</a>
+  {{end}}
+</section>
+{{end}}

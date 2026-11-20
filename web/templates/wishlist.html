@@ -1,0 +1,11 @@
+{{define "content"}}
+<section class="pad">
+  <h1>Saved products</h1>
+  {{range .Items}}
+  <article class="line-item">
+    <div><h2><a href="/shop/products/{{.ProductID}}">{{.Product.Name}}</a></h2><p>{{money .Product.Price}} · {{.Product.StockAvailable}} in stock</p>{{if not .Product.IsActive}}<p class="muted">This listing has been withdrawn.</p>{{end}}</div>
+    <form method="post" action="/shop/wishlist/items/{{.ProductID}}/remove"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><button class="link" type="submit">Remove</button></form>
+  </article>
+  {{else}}<p class="muted">Save products from their product page to find them here later.</p><a href="/shop">Browse products</a>{{end}}
+</section>
+{{end}}

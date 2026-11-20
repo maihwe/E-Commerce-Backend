@@ -1,0 +1,26 @@
+{{define "content"}}
+<section class="pad">
+  <h1>{{.Title}}</h1>
+  {{if .IsSeller}}<p><a href="/shop/orders">My purchases</a> · <a href="/shop/orders?selling=true">Orders to fulfil</a></p>{{end}}
+  <form method="get" class="filter-form">
+    {{if .Selling}}<input type="hidden" name="selling" value="true">{{end}}
+    <label for="order-status">Status</label>
+    <select id="order-status" name="status">
+      <option value="">All orders</option>
+      {{range statuses}}<option value="{{.}}"{{if eq $.Status .}} selected{{end}}>{{status .}}</option>{{end}}
+    </select>
+    <button type="submit">Filter</button>
+  </form>
+  {{range .Page.Data}}
+  <article class="line-item">
+    <div><h2><a href="/shop/orders/{{.ID}}">Order #{{.ID}}</a></h2><p>{{date .CreatedAt}} · {{len .Items}} product{{if ne (len .Items) 1}}s{{end}}</p></div>
+    <div><span class="pill">{{status .Status}}</span><p><strong>{{money .Total}}</strong></p></div>
+  </article>
+  {{else}}<p class="muted">There are no orders to show yet.</p><a href="/shop">Browse the shop</a>{{end}}
+  <nav class="actions" aria-label="Order pages">
+    {{if gt .Page.Page 1}}<a href="{{.PageURL (dec .Page.Page)}}">Previous</a>{{end}}
+    <span>Page {{.Page.Page}} of {{.Page.TotalPages}}</span>
+    {{if lt .Page.Page .Page.TotalPages}}<a href="{{.PageURL (inc .Page.Page)}}">Next</a>{{end}}
+  </nav>
+</section>
+{{end}}

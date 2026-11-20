@@ -2,36 +2,17 @@ package handlers
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"e-commerce-backend/models"
 	"e-commerce-backend/services"
 	"e-commerce-backend/storage"
-	"e-commerce-backend/utils"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-// paymentTargetResponse is what the client needs in order
-// to send a shopper to Paystack.
-type paymentTargetResponse struct {
-
-	OrderID int `json:"order_id"`
-
-	// AuthorizationURL is the page to open in a browser.
-	//
-	// The client redirects the shopper here. No card
-	// details ever pass through this server, which is why
-	// the integration is a redirect rather than a form.
-	AuthorizationURL string `json:"authorization_url"`
-
-	Reference string `json:"reference"`
-
-	// AmountKobo is included so the client can show the
-	// amount before the shopper leaves for Paystack.
-	AmountKobo int64 `json:"amount_kobo"`
-}
 
 // PayOrderHandler starts a payment for an order.
 //
@@ -104,93 +85,33 @@ func PayOrderHandler(
 			return
 		}
 
-		// Build a fresh reference for this attempt.
-		reference, err :=
-			utils.GeneratePaymentReference(orderID)
-
+		target, err := storage.InitializeOrderPaymentInDB(pool, r.Context(), orderID, user.ID, func(reference string, amount int64) (string, error) {
+			initialized, err := paystack.InitializeTransaction(r.Context(), services.InitializeTransactionRequest{
+				Email: user.Email, Amount: amount, Currency: "NGN", Reference: reference,
+				Metadata: map[string]string{"order_id": strconv.Itoa(orderID)},
+			})
+			if err != nil {
+				return "", err
+			}
+			checkout, err := url.Parse(initialized.AuthorizationURL)
+			if err != nil || checkout.Scheme != "https" || checkout.Host == "" || checkout.User != nil || initialized.Reference != reference {
+				return "", fmt.Errorf("payment provider returned an invalid checkout")
+			}
+			return checkout.String(), nil
+		})
 		if err != nil {
-
-			writeError(
-				w,
-				http.StatusInternalServerError,
-				"Could not create a payment reference",
-			)
-
+			if errors.Is(err, storage.ErrInvalidTransition) {
+				writeError(w, http.StatusConflict, "Check the existing payment before starting another")
+				return
+			}
+			if errors.Is(err, storage.ErrOrderNotFound) {
+				writeError(w, http.StatusNotFound, "Order not found")
+				return
+			}
+			writeError(w, http.StatusBadGateway, "Could not initialize payment: "+err.Error())
 			return
 		}
-
-		amountKobo := utils.ToKobo(order.Total)
-
-		target, err := paystack.InitializeTransaction(
-			r.Context(),
-			services.InitializeTransactionRequest{
-				Email: user.Email,
-
-				Amount: amountKobo,
-
-				Reference: reference,
-
-				// The order number travels with the
-				// payment so that it can be seen in the
-				// Paystack dashboard.
-				Metadata: map[string]string{
-					"order_id": strconv.Itoa(
-						order.ID,
-					),
-				},
-			},
-		)
-
-		if err != nil {
-
-			writeError(
-				w,
-				http.StatusBadGateway,
-				"Could not reach the payment provider: "+
-					err.Error(),
-			)
-
-			return
-		}
-
-		// Store the reference so that the webhook can
-		// find this order.
-		//
-		// The update only applies while the order is
-		// still pending, so a second attempt cannot
-		// overwrite the reference of an order that has
-		// already been paid.
-		_, err = storage.SetOrderPaymentReferenceInDB(
-			pool,
-			orderID,
-			user.ID,
-			target.Reference,
-		)
-
-		if err != nil {
-
-			writeError(
-				w,
-				http.StatusConflict,
-				"Could not attach the payment to the order",
-			)
-
-			return
-		}
-
-		writeJSON(
-			w,
-			http.StatusOK,
-			paymentTargetResponse{
-				OrderID: orderID,
-
-				AuthorizationURL: target.AuthorizationURL,
-
-				Reference: target.Reference,
-
-				AmountKobo: amountKobo,
-			},
-		)
+		writeJSON(w, http.StatusOK, target)
 	}
 }
 
@@ -280,6 +201,10 @@ func VerifyPaymentHandler(
 		// on. Anything else is reported back, leaving the
 		// order pending so the shopper can try again.
 		if verified.Status == "success" {
+			if verified.Currency != "NGN" || verified.Reference != reference {
+				writeError(w, http.StatusConflict, "The payment currency or reference does not match this order")
+				return
+			}
 
 			order, err =
 				storage.ConfirmPaymentByReferenceInDB(
@@ -290,6 +215,10 @@ func VerifyPaymentHandler(
 				)
 
 			if err != nil {
+				if errors.Is(err, storage.ErrInvalidTransition) {
+					writeError(w, http.StatusConflict, "Payment was received after cancellation. Contact the shop to arrange a refund.")
+					return
+				}
 
 				// The payment went through but the
 				// order cannot be fulfilled, usually

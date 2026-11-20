@@ -327,7 +327,7 @@ func chatReadLoop(
 		if err != nil {
 
 			writeChatNotice(
-				conn,
+				client,
 				"That message could not be read",
 			)
 
@@ -343,7 +343,7 @@ func chatReadLoop(
 		if len(body) > chatMaxMessageBytes {
 
 			writeChatNotice(
-				conn,
+				client,
 				"That message is too long",
 			)
 
@@ -360,7 +360,7 @@ func chatReadLoop(
 		if err != nil {
 
 			writeChatNotice(
-				conn,
+				client,
 				"Your message could not be saved",
 			)
 
@@ -378,22 +378,13 @@ func chatReadLoop(
 //
 // It is used for problems that concern only the sender, so
 // it does not go through the hub and does not reach anyone
-// else. The write deadline is set because the read loop's
-// goroutine is the only writer at this moment.
+// else. The connection's writer applies the write deadline.
 func writeChatNotice(
-	conn *websocket.Conn,
+	client *services.Client,
 	text string,
 ) {
-
-	conn.SetWriteDeadline(
-		time.Now().Add(chatWriteWait),
-	)
-
-	conn.WriteJSON(
-		map[string]string{
-			"type": "error",
-
-			"message": text,
-		},
-	)
+	payload, err := json.Marshal(map[string]string{"type": "error", "message": text})
+	if err == nil {
+		client.Enqueue(payload)
+	}
 }

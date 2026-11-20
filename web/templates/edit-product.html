@@ -1,0 +1,29 @@
+{{define "content"}}
+<section class="pad">
+  <p class="crumbs"><a href="/shop/seller">Your listings</a></p>
+  <h1>{{.Title}}</h1>
+  <div class="commerce-layout">
+    <form method="post" action="/shop/seller/products{{if .Product.ID}}/{{.Product.ID}}{{end}}" class="stack panel">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <label for="product-name">Product name</label><input id="product-name" name="name" value="{{.Product.Name}}" maxlength="200" required>
+      <label for="product-category">Category</label><select id="product-category" name="category_id" required><option value="">Choose a category</option>{{range .Categories}}<option value="{{.ID}}"{{if eq $.Product.CategoryID .ID}} selected{{end}}>{{.Name}}</option>{{end}}</select>
+      <label for="product-price">Price (₦)</label><input id="product-price" type="number" name="price" min="0" step="0.01" value="{{printf "%.2f" .Product.Price}}" required>
+      <label for="product-description">Description</label><textarea id="product-description" name="description" rows="5">{{.Product.Description}}</textarea>
+      <label><input type="checkbox" name="is_active" value="true"{{if .Product.IsActive}} checked{{end}}> Show this listing in the shop</label>
+      <button type="submit">Save listing</button>
+    </form>
+    {{if .Product.ID}}
+    <aside class="panel stack">
+      <h2>Stock</h2><p>{{.Product.StockAvailable}} available</p>
+      <form method="post" action="/shop/seller/products/{{.Product.ID}}/restock" class="stack">
+        <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+        <label for="restock-quantity">Units received</label><input id="restock-quantity" type="number" name="quantity" min="1" max="1000000" required>
+        <button type="submit">Add stock</button>
+      </form>
+      <a href="/shop/products/{{.Product.ID}}">View product</a>
+    </aside>
+    {{else}}<aside class="panel"><h2>After saving</h2><p>Add the units you have in stock so shoppers can buy your product.</p></aside>{{end}}
+  </div>
+  {{if .Movements}}<h2>Inventory history</h2><div class="table-scroll"><table><thead><tr><th>Date</th><th>Reason</th><th>Units</th><th>Order</th></tr></thead><tbody>{{range .Movements}}<tr><td>{{date .CreatedAt}}</td><td>{{.Reason}}</td><td>{{.QuantityChange}}</td><td>{{if .OrderID}}#{{.OrderID}}{{else}}—{{end}}</td></tr>{{end}}</tbody></table></div>{{end}}
+</section>
+{{end}}

@@ -151,6 +151,15 @@ func loadCouponByCodeInTx(
 	querier dbQuerier,
 	code string,
 ) (models.Coupon, error) {
+	// Lock first, then count redemptions in the following statement so
+	// READ COMMITTED sees any redemption committed while this lock waited.
+	var id int
+	if err := querier.QueryRow(ctx, `SELECT id FROM coupons WHERE code = $1 FOR UPDATE`, models.NormaliseCode(code)).Scan(&id); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return models.Coupon{}, ErrCouponNotFound
+		}
+		return models.Coupon{}, err
+	}
 
 	row := querier.QueryRow(
 		ctx,

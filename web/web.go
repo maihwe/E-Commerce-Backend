@@ -28,6 +28,7 @@
 package web
 
 import (
+	"bytes"
 	"embed"
 	"fmt"
 	"html/template"
@@ -39,6 +40,7 @@ import (
 
 	"e-commerce-backend/handlers"
 	"e-commerce-backend/models"
+	"e-commerce-backend/services"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -64,6 +66,13 @@ const (
 	loginFile    = "login.html"
 	registerFile = "register.html"
 	errorFile    = "error.html"
+	cartFile     = "cart.html"
+	ordersFile   = "orders.html"
+	orderFile    = "order.html"
+	wishlistFile = "wishlist.html"
+	sellerFile   = "seller.html"
+	editFile     = "edit-product.html"
+	adminFile    = "admin.html"
 )
 
 // pageFiles is every page that can be asked for by name.
@@ -73,16 +82,19 @@ var pageFiles = []string{
 	loginFile,
 	registerFile,
 	errorFile,
+	cartFile, ordersFile, orderFile, wishlistFile,
+	sellerFile, editFile, adminFile,
 }
 
 // Site is the storefront. It holds the database pool and
 // the parsed templates, and every handler below is a
 // method on it so that neither has to be passed around.
 type Site struct {
-
 	pool *pgxpool.Pool
 
-	pages map[string]*template.Template
+	pages    map[string]*template.Template
+	paystack *services.PaystackClient
+	hub      *services.Hub
 }
 
 // base is what every page has in common: who is looking
@@ -104,7 +116,9 @@ type base struct {
 
 	User models.User
 
-	IsAdmin bool
+	IsAdmin  bool
+	IsSeller bool
+	CSRF     string
 
 	// Query is the search box's current contents, echoed
 	// back so that the words a shopper typed are still
@@ -131,6 +145,8 @@ type base struct {
 func RegisterWebRoutes(
 	mux *http.ServeMux,
 	pool *pgxpool.Pool,
+	paystack *services.PaystackClient,
+	hub *services.Hub,
 ) error {
 
 	pages, err := loadPages()
@@ -142,7 +158,9 @@ func RegisterWebRoutes(
 	site := &Site{
 		pool: pool,
 
-		pages: pages,
+		pages:    pages,
+		paystack: paystack,
+		hub:      hub,
 	}
 
 	// Root is the one path the API left free. Somebody
@@ -184,6 +202,8 @@ func RegisterWebRoutes(
 	registerCatalogPages(mux, site)
 
 	registerAuthPages(mux, site)
+	registerCommercePages(mux, site)
+	registerManagementPages(mux, site)
 
 	return nil
 }
@@ -277,14 +297,8 @@ func (s *Site) render(
 		return
 	}
 
-	w.Header().Set(
-		"Content-Type",
-		"text/html; charset=utf-8",
-	)
-
-	w.WriteHeader(status)
-
-	err := set.ExecuteTemplate(w, layoutFile, data)
+	var rendered bytes.Buffer
+	err := set.ExecuteTemplate(&rendered, layoutFile, data)
 
 	if err != nil {
 
@@ -295,7 +309,13 @@ func (s *Site) render(
 		// because a template that fails here fails on
 		// every request rather than occasionally.
 		log.Printf("render %s: %v", page, err)
+		http.Error(w, "The page could not be displayed.", http.StatusInternalServerError)
+		return
 	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	w.Write(rendered.Bytes())
 }
 
 // fail renders the error page.
@@ -345,7 +365,9 @@ func (s *Site) baseFor(
 
 		User: user,
 
-		IsAdmin: user.Role == models.RoleAdmin,
+		IsAdmin:  user.Role == models.RoleAdmin,
+		IsSeller: user.Role == models.RoleSeller || user.Role == models.RoleAdmin,
+		CSRF:     csrfToken(r),
 
 		Query: strings.TrimSpace(
 			r.URL.Query().Get("q"),

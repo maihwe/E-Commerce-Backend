@@ -114,7 +114,7 @@ func main() {
 	// than a separate one because the session map lives in
 	// memory here. A second process would have a map of
 	// its own and would not recognise anybody's sign-in.
-	err = web.RegisterWebRoutes(mux, pool)
+	err = web.RegisterWebRoutes(mux, pool, paystack, hub)
 
 	if err != nil {
 		log.Fatalf(

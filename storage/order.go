@@ -332,7 +332,7 @@ func CreateOrderFromCartInDB(
 
 	err = tx.QueryRow(
 		ctx,
-		`SELECT id FROM carts WHERE user_id = $1`,
+		`SELECT id FROM carts WHERE user_id = $1 FOR UPDATE`,
 		buyerID,
 	).Scan(&cartID)
 
@@ -1192,6 +1192,7 @@ func appendMovementInTx(
 
 	return addInventoryMovementInTx(ctx, querier, movement)
 }
+
 // ConfirmOrderPaymentInTx marks a paid order as paid and
 // takes the stock off the ledger.
 //
@@ -1272,6 +1273,9 @@ func ConfirmOrderPaymentInTx(
 	// This is not an error worth retrying, so it is
 	// reported with its own value and the caller answers
 	// the provider with a success.
+	if status == models.OrderCancelled {
+		return models.Order{}, fmt.Errorf("%w: payment arrived after cancellation and requires reconciliation", ErrInvalidTransition)
+	}
 	if status != models.OrderPending {
 
 		return models.Order{}, ErrAlreadyPaid
@@ -1473,6 +1477,7 @@ func SetOrderPaymentReferenceInDB(
 		WHERE id = $2
 		AND buyer_id = $3
 		AND status = 'pending'
+		AND (payment_reference IS NULL OR payment_reference = $1)
 		`,
 		reference,
 		orderID,

@@ -1,0 +1,50 @@
+{{define "content"}}
+<section class="pad">
+  <p class="crumbs"><a href="/shop/orders">Orders</a> / #{{.Order.ID}}</p>
+  <h1>Order #{{.Order.ID}}</h1>
+  <p><span class="pill">{{status .Order.Status}}</span> · {{date .Order.CreatedAt}}</p>
+  <div class="commerce-layout">
+    <div>
+      {{range .Order.Items}}
+      <article class="line-item"><div><h2><a href="/shop/products/{{.ProductID}}">{{.ProductName}}</a></h2><p>{{.Quantity}} × {{money .UnitPrice}}</p></div><strong>{{money .LineTotal}}</strong></article>
+      {{end}}
+      <h2>Order history</h2>
+      <ol class="timeline">{{range .Order.Events}}<li><strong>{{status .ToStatus}}</strong> · {{date .CreatedAt}}<p>{{.Note}}</p></li>{{end}}</ol>
+    </div>
+    <aside class="panel summary">
+      <h2>Summary</h2>
+      <p class="total-row"><span>Subtotal</span><strong>{{money .Order.Subtotal}}</strong></p>
+      {{if .Order.CouponCode}}<p class="total-row"><span>{{.Order.CouponCode}}</span><strong>−{{money .Order.DiscountAmount}}</strong></p>{{end}}
+      <p class="total-row"><span>Total</span><strong>{{money .Order.Total}}</strong></p>
+      {{if .CanPay}}<form method="post" action="/shop/orders/{{.Order.ID}}/pay"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><button type="submit">{{if .Order.PaymentReference}}Continue payment{{else}}Pay with Paystack{{end}}</button></form>{{end}}
+      {{if and (eq .Order.Status "pending") (not .HasPayments)}}<p class="notice">Online payment is not available yet. Your order is saved; it will remain pending until payment is confirmed.</p>{{end}}
+      {{if and .Order.PaymentReference .HasPayments}}<form method="post" action="/shop/orders/{{.Order.ID}}/verify"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><button type="submit">Check payment</button></form>{{end}}
+      {{if .CanCancel}}<form method="post" action="/shop/orders/{{.Order.ID}}/cancel"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><button class="link" type="submit">Cancel order</button></form>{{end}}
+      {{if .CanShip}}<form method="post" action="/shop/orders/{{.Order.ID}}/ship"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><button type="submit">Mark as shipped</button></form>{{end}}
+      {{if .CanDeliver}}<form method="post" action="/shop/orders/{{.Order.ID}}/deliver"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><button type="submit">Confirm delivery</button></form>{{end}}
+      {{if and .IsAdmin (refundable .Order.Status)}}
+      <details><summary>Record a completed refund</summary>
+        <p class="muted">Complete the refund in Paystack and receive the returned stock before recording it here.</p>
+        <form class="stack" method="post" action="/shop/admin/orders/{{.Order.ID}}/refund">
+          <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+          <label for="refund-reason">Reason</label><textarea id="refund-reason" name="reason" required></textarea>
+          <label><input type="checkbox" name="completed" value="true" required> The funds have been returned and the items received.</label>
+          <button type="submit">Record refund</button>
+        </form>
+      </details>{{end}}
+    </aside>
+  </div>
+  <section class="panel order-chat" data-order-chat="{{.Order.ID}}" data-user-id="{{.User.ID}}">
+    <h2>Order conversation</h2>
+    <p class="muted" data-chat-status role="status">Connecting…</p>
+    <ol data-chat-messages class="chat-messages" aria-live="polite"></ol>
+    <form data-chat-form class="stack">
+      <label for="chat-message">Message the people on this order</label>
+      <textarea id="chat-message" name="message" maxlength="4000" required></textarea>
+      <button type="submit" disabled data-chat-send>Send message</button>
+    </form>
+    <noscript>Enable JavaScript to use the order conversation.</noscript>
+  </section>
+  <script src="/shop/static/chat.js" defer></script>
+</section>
+{{end}}

@@ -91,7 +91,8 @@ type InitializeTransactionRequest struct {
 	//
 	// Paystack has no concept of a decimal amount, which
 	// is exactly why this project also works in kobo.
-	Amount int64 `json:"amount"`
+	Amount   int64  `json:"amount"`
+	Currency string `json:"currency,omitempty"`
 
 	// Reference is this application's own identifier for
 	// the payment.

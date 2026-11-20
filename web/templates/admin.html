@@ -1,0 +1,18 @@
+{{define "content"}}
+<section class="pad">
+  <h1>Administration</h1>
+  <nav class="actions"><a href="#admin-orders">Orders</a><a href="#admin-users">Accounts</a><a href="#admin-coupons">Discounts</a><a href="#admin-categories">Categories</a></nav>
+  <h2 id="admin-orders">Orders</h2>
+  {{range .Orders.Data}}<article class="line-item"><a href="/shop/orders/{{.ID}}">Order #{{.ID}}</a><span>{{status .Status}}</span><strong>{{money .Total}}</strong></article>{{else}}<p class="muted">No orders yet.</p>{{end}}
+  <nav class="actions" aria-label="Admin order pages">{{if gt .Orders.Page 1}}<a href="/shop/admin?page={{dec .Orders.Page}}#admin-orders">Previous</a>{{end}}<span>Page {{.Orders.Page}} of {{.Orders.TotalPages}}</span>{{if lt .Orders.Page .Orders.TotalPages}}<a href="/shop/admin?page={{inc .Orders.Page}}#admin-orders">Next</a>{{end}}</nav>
+  <h2 id="admin-users">Accounts</h2>
+  {{range .Users}}
+  <article class="line-item"><div><strong>{{.Name}}</strong><p>{{.Email}}</p></div><form method="post" action="/shop/admin/users/{{.ID}}/role" class="filter-form"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><label for="role-{{.ID}}">Role</label><select id="role-{{.ID}}" name="role"><option value="buyer"{{if eq .Role "buyer"}} selected{{end}}>Buyer</option><option value="seller"{{if eq .Role "seller"}} selected{{end}}>Seller</option><option value="admin"{{if eq .Role "admin"}} selected{{end}}>Admin</option></select><button type="submit">Save role</button></form></article>
+  {{end}}
+  <h2 id="admin-coupons">Discount codes</h2>
+  {{range .Coupons}}<article class="line-item"><div><strong>{{.Code}}</strong><p>{{if eq .DiscountType "percentage"}}{{.DiscountValue}}%{{else}}{{money .DiscountValue}}{{end}} off · {{.UsedCount}} uses · {{if .IsActive}}Active{{else}}Disabled{{end}}</p></div><form method="post" action="/shop/admin/coupons/{{.ID}}/active"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="is_active" value="{{if .IsActive}}false{{else}}true{{end}}"><button type="submit">{{if .IsActive}}Disable{{else}}Activate{{end}}</button></form></article>{{else}}<p class="muted">No discount codes yet.</p>{{end}}
+  <form class="stack panel narrow" method="post" action="/shop/admin/coupons"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><h3>Create discount code</h3><label for="coupon-code">Code</label><input id="coupon-code" name="code" maxlength="40" required><label for="discount-type">Discount type</label><select id="discount-type" name="discount_type"><option value="percentage">Percentage</option><option value="fixed">Fixed amount in naira</option></select><label for="discount-value">Discount value</label><input id="discount-value" name="discount_value" type="number" min="0.01" step="0.01" required><label for="minimum-order">Minimum order (₦)</label><input id="minimum-order" name="min_order_amount" type="number" min="0" step="0.01"><label for="maximum-uses">Maximum uses (leave empty for unlimited)</label><input id="maximum-uses" name="max_uses" type="number" min="1"><button type="submit">Create code</button></form>
+  <h2 id="admin-categories">Categories</h2><p>{{range .Categories}}<span class="pill">{{.Name}}</span> {{end}}</p>
+  <form class="stack panel narrow" method="post" action="/shop/admin/categories"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><label for="category-name">New category</label><input id="category-name" name="name" required><button type="submit">Add category</button></form>
+</section>
+{{end}}

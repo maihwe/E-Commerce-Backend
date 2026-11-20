@@ -9,8 +9,14 @@ Paystack. Sellers list products, restock them, and ship orders. Admins oversee
 categories, roles, coupons, and refunds. The whole commerce loop is here:
 catalog → cart → order → payment → fulfilment → review.
 
-The same marketplace is also served as pages, under `/shop`, from this same
-binary and this same database. See [The storefront](#the-storefront).
+The browser storefront at `/shop` provides catalog browsing, accounts, a cart,
+saved products, checkout, order tracking, reviews, and live order conversations.
+Sellers manage listings and stock; admins manage accounts, categories, discounts,
+and order records. It runs in the same process and database as the REST API.
+See [The storefront](#the-storefront) for the browser routes.
+
+Paystack payments require a valid secret key. Refunds are completed externally
+in Paystack, then recorded here; the refund endpoint does not send money.
 
 The two things this project is really about are **not taking stock twice and
 not processing a payment twice**, and a lot of the design below exists for
@@ -43,7 +49,8 @@ does not help the next one — it must be sourced in **every** terminal that run
 the app or the tests. Sourcing a `.env` is not a substitute: the program has no
 `.env` loader and never reads one.
 
-Nothing else needs doing. The catalogue lives in PostgreSQL, in
+On a new database, load the demo catalog using the next step. The catalogue
+lives in PostgreSQL, in
 `~/.ecb-postgres/data`, and survives every restart of both the database and the
 API. It is not rebuilt, and it does not need refilling.
 
@@ -52,26 +59,34 @@ created, which happens once per new database. That is the only time this third
 command is needed:
 
 ```sh
-# Terminal 3 — once, ever, and only against a running API.
+# Terminal 3 — first setup, against a running API.
 . ~/ecb-env.sh
 sh seed.sh
 ```
 
-`seed.sh` creates one listing per row of the table inside `stock.sh`, so the
+Then press Ctrl-C in **terminal 2** and run `go run .` again there to attach the
+product pictures. Leave the database in terminal 1 running.
+
+`seed.sh` creates its demo seller account on the first run, then creates one
+listing per row of the table inside `stock.sh`, so the
 names, categories and prices are read from one place rather than two. Running it
 twice is harmless: a listing that already exists is refused by its unique slug
 and reported as a skip. It does not copy pictures — those are committed in
 `pictures/` — so the listings it makes attach to them the next time the API
 starts.
 
+The demo seller is `stockroom@example.com`, with password `password123`.
+The seed requires `curl` and `jq`; it does not require PostgreSQL to be installed
+system-wide or any command to run with `sudo`.
+
 Two things worth knowing on the day something looks wrong:
 
 - **A new photograph needs a restart of terminal 2.** `pictures/` is read once,
   at startup. Browsing never needs anything, and neither does an existing
   picture.
-- **`go test ./...` cannot damage the catalogue.** The suite drops and rebuilds
-  its schema on every run, which is exactly why it is pointed at a separate
-  `ecommerce_test` database.
+- **`go test ./...` cannot damage the catalogue.** Database-backed tests create
+  and drop scratch databases through `TEST_DATABASE_URL`; the application
+  database is not changed.
 
 ### 0. Go
 
@@ -495,8 +510,9 @@ Status changes are broadcast into the same room, which is what makes this live
 
 ## The storefront
 
-The same marketplace is served as pages at `/shop`, from this binary and against
-this database. Pages rather than a separate frontend, for one concrete reason:
+The storefront is served at `/shop`, from this binary and against this database.
+It includes shopping, checkout, orders, reviews, seller stock management, and
+administrative forms. Pages rather than a separate frontend, for one concrete reason:
 sessions live in an in-memory map inside the `storage` package, so a second
 process would hold a map of its own and a sign-in made in a browser would be
 invisible to the API. One process means one map, and one answer to the question
@@ -509,6 +525,27 @@ of who is signed in.
 | `GET` `POST` | `/shop/login` |
 | `GET` `POST` | `/shop/register` |
 | `POST` | `/shop/logout` |
+| `GET` | `/shop/cart` |
+| `POST` | `/shop/cart/items` |
+| `POST` | `/shop/cart/items/{productID}/update` |
+| `POST` | `/shop/cart/items/{productID}/remove` |
+| `POST` | `/shop/cart/clear` |
+| `POST` | `/shop/cart/checkout` |
+| `GET` | `/shop/wishlist` |
+| `POST` | `/shop/wishlist/items` |
+| `POST` | `/shop/wishlist/items/{productID}/remove` |
+| `GET` | `/shop/orders` |
+| `GET` | `/shop/orders/{id}` |
+| `POST` | `/shop/orders/{id}/pay`, `/verify`, `/cancel`, `/ship`, `/deliver` |
+| `POST` | `/shop/products/{id}/reviews`, `/reviews/update`, `/reviews/remove` |
+| `GET` | `/shop/seller` |
+| `GET` | `/shop/seller/products/new`, `/shop/seller/products/{id}/edit` |
+| `POST` | `/shop/seller/products`, `/shop/seller/products/{id}` |
+| `POST` | `/shop/seller/products/{id}/restock`, `/archive` |
+| `GET` | `/shop/admin` |
+| `POST` | `/shop/admin/users/{id}/role`, `/shop/admin/categories` |
+| `POST` | `/shop/admin/coupons`, `/shop/admin/coupons/{id}/active` |
+| `POST` | `/shop/admin/orders/{id}/refund` |
 | `GET` | `/shop/static/…` |
 | `GET` | `/shop/img/…` |
 
@@ -516,6 +553,40 @@ It is under `/shop` rather than at the root because every meaningful path at the
 root is already registered by the API, and `http.ServeMux` panics on a duplicate
 pattern — sharing would be a crash at startup rather than a routing preference.
 Root was the one path the API left free, and it redirects here.
+
+### Shopping in the browser
+
+Create a buyer account or sign in, open a product, and add it to your cart. The
+cart lets you change quantities, remove items, and preview a discount code.
+**Place order** freezes the prices and opens the order page. With a valid
+`PAYSTACK_SECRET_KEY`, **Pay with Paystack** opens the provider's checkout;
+**Check payment** confirms its result. Without a key, the page explains that
+online payment is unavailable and the saved order stays pending.
+Returning to **Continue payment** resumes the same provider checkout. Concurrent
+payment requests are serialized, and the saved reference is never overwritten.
+
+The demo seller can sign in as `stockroom@example.com` / `password123`. **Sell**
+opens its listings, product descriptions, restocking forms, and stock history.
+**Orders to fulfil** shows orders containing its products. Paid orders can be
+marked shipped by their sellers; buyers can then confirm delivery and leave
+verified reviews. An order page also contains its live conversation.
+
+The **Admin** link is shown only to admins. To bootstrap your first admin,
+register an account and run `. ~/ecb-env.sh`, then
+`go run ./database/promote your-email@example.com`. The admin page includes
+accounts, roles, categories, discount codes, and all orders. **Record a completed
+refund** requires an externally completed payment refund and returned stock;
+it records the status change and restores the stock, without calling Paystack.
+
+Successful payments received after cancellation are recorded as failed webhook
+work requiring reconciliation, rather than acknowledged as duplicate payments.
+An operator must arrange any needed refund in Paystack. There is no automatic
+refund or compensation for an order whose stock runs out after payment.
+
+All browser mutations are POST forms with session-bound form tokens and origin
+checks. Shopping and management forms call the existing API handlers inside the
+same process, retaining their validation and ownership checks. Only chat needs
+JavaScript; navigation and checkout forms work without it.
 
 ### It repeats the shape of a request, never the rules
 
@@ -799,9 +870,10 @@ same reasoning applies to discounts: `ComputeDiscountKobo` does all its
 arithmetic in integers.
 
 **Every coupon rule lives in one function.** `models.RejectCoupon` holds all of
-them, and both the preview endpoint and the checkout path call it. That is
-what makes it impossible for a coupon to preview successfully and then be
-refused when the order is actually placed.
+them, and both the preview endpoint and checkout call it. Checkout locks the
+coupon before counting redemptions, so concurrent orders cannot exceed its
+usage limit. A preview is advisory: expiry or another redemption can change
+the result before the order is placed.
 
 **Orders freeze their prices; carts do not.** `order_items` keeps its own copy
 of the product name and unit price, because an order is a record of a

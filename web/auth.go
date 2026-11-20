@@ -38,7 +38,7 @@ func registerAuthPages(
 
 	mux.HandleFunc(
 		"POST /shop/login",
-		site.loginSubmit,
+		site.formGuard(site.loginSubmit),
 	)
 
 	mux.HandleFunc(
@@ -48,12 +48,12 @@ func registerAuthPages(
 
 	mux.HandleFunc(
 		"POST /shop/register",
-		site.registerSubmit,
+		site.formGuard(site.registerSubmit),
 	)
 
 	mux.HandleFunc(
 		"POST /shop/logout",
-		site.logout,
+		site.formGuard(site.logout),
 	)
 }
 
@@ -317,12 +317,16 @@ func (s *Site) requireUser(
 	user := handlers.CurrentUserOrNil(s.pool, r)
 
 	if user.ID == 0 {
+		next := r.URL.RequestURI()
+		if r.Method == http.MethodPost {
+			next = safeNext(r.PostForm.Get("next"))
+		}
 
 		http.Redirect(
 			w,
 			r,
 			"/shop/login?next="+url.QueryEscape(
-				r.URL.RequestURI(),
+				next,
 			),
 			http.StatusSeeOther,
 		)

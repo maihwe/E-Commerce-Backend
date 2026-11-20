@@ -9,6 +9,7 @@
   {{end}}
 
   <form method="post" action="/shop/register" class="stack">
+    <input type="hidden" name="csrf_token" value="{{.CSRF}}">
 
     <label for="name">Your name</label>
     <input

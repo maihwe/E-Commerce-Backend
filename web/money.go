@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"e-commerce-backend/models"
 	"e-commerce-backend/utils"
 )
 
@@ -21,11 +22,16 @@ var templateFuncs = template.FuncMap{
 
 	"money": formatNaira,
 
-	"stars": formatStars,
+	"stars":       formatStars,
+	"reviewStars": func(rating int) string { return formatStars(float64(rating)) },
 
 	"date": formatDate,
 
-	"status": formatStatus,
+	"status":     formatStatus,
+	"inc":        func(n int) int { return n + 1 },
+	"dec":        func(n int) int { return n - 1 },
+	"statuses":   models.OrderStatuses,
+	"refundable": func(status string) bool { return models.CanTransitionOrder(status, models.OrderRefunded) },
 
 	"tileClass": tileClass,
 

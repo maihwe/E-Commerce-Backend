@@ -362,7 +362,9 @@ type productPage struct {
 	// like this. A catalog that is sorted into categories
 	// can answer that without being asked, which is the
 	// whole reason the categories are worth having.
-	Related []models.Product
+	Related   []models.Product
+	Reviews   []models.Review
+	OwnReview *models.Review
 }
 
 // RelatedTitle is the heading over the strip.
@@ -482,6 +484,16 @@ func (s *Site) productPage(
 	}
 
 	data.InStock = product.StockAvailable > 0
+	data.Reviews, _, err = storage.ListReviewsFromDB(s.pool, productID, 20, 0)
+	if err != nil {
+		s.fail(w, r, http.StatusInternalServerError, "Reviews could not be loaded.")
+		return
+	}
+	if data.SignedIn {
+		if review, err := storage.GetReviewByUserAndProductFromDB(s.pool, data.User.ID, productID); err == nil {
+			data.OwnReview = &review
+		}
+	}
 
 	// The strip underneath. It is drawn from this
 	// product's own category rather than from
