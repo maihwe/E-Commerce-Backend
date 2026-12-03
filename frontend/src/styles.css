@@ -247,6 +247,200 @@ h2 {
   min-height: 100%;
   object-position: 54% center;
 }
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hero-install {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 0;
+  margin-top: 13px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-dark);
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hero-install:hover {
+  text-decoration: underline;
+}
+
+.hero-install::-webkit-details-marker {
+  display: none;
+}
+
+.hero-install-help p {
+  margin: 5px 0 0;
+  font-size: 0.84rem;
+}
+
+.kit-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-block: 20px;
+  padding: clamp(22px, 4vw, 44px);
+  border-radius: 10px;
+  background: var(--peach);
+}
+
+.kit-heading h1 {
+  font-size: clamp(3.25rem, 6vw, 5.75rem);
+}
+
+.kit-heading em {
+  color: var(--accent);
+}
+
+.kit-heading p {
+  max-width: 44ch;
+  margin-top: 12px;
+  color: var(--muted);
+}
+
+.kit-budget {
+  display: grid;
+  width: min(100%, 15.5rem);
+  gap: 7px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.kit-budget > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--white);
+  font-size: 1.15rem;
+}
+
+.kit-budget input {
+  min-width: 0;
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+}
+
+.kit-layout,
+.kit-items {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+}
+
+.kit-layout {
+  grid-template-columns: minmax(0, 1fr) 255px;
+}
+
+.kit-mobile-total {
+  display: none;
+}
+
+.kit-items {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.kit-item,
+.kit-summary {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--white);
+}
+
+.kit-item h2 {
+  margin-bottom: 12px;
+  font:
+    700 0.94rem 'DM Sans Variable',
+    sans-serif;
+}
+
+.kit-photo {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 1.4;
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--muted);
+  text-align: center;
+}
+
+.kit-photo img {
+  object-fit: contain;
+}
+
+.kit-item select {
+  width: 100%;
+  min-height: 42px;
+  padding-inline: 8px;
+  margin-block: 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+}
+
+.kit-item-price {
+  font-weight: 750;
+}
+
+.kit-summary {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+}
+
+.kit-summary h2 {
+  font-size: 2.5rem;
+}
+
+.kit-totals {
+  display: grid;
+  gap: 8px;
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+}
+
+.kit-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kit-totals p {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.kit-totals .kit-warning {
+  color: var(--accent-dark);
+  font-weight: 750;
+}
+
+.kit-totals .kit-within-budget,
+.kit-within-budget {
+  color: #335837;
+  font-weight: 700;
+}
+
+.kit-summary .button {
+  width: 100%;
+}
 .button {
   display: inline-flex;
   width: fit-content;
@@ -754,6 +948,9 @@ h2 {
 }
 
 @media (max-width: 860px) {
+  .kit-layout {
+    grid-template-columns: 1fr;
+  }
   .shell,
   .header-inner,
   .footer-inner {
@@ -778,6 +975,54 @@ h2 {
 }
 
 @media (max-width: 620px) {
+  .kit-heading {
+    align-items: start;
+    flex-direction: column;
+  }
+  .kit-items {
+    grid-template-columns: 1fr;
+  }
+  .kit-mobile-total {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--white);
+    font-size: 0.88rem;
+    text-decoration: none;
+  }
+  .kit-mobile-total strong {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .kit-item {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 10px;
+    padding: 10px;
+  }
+  .kit-item h2 {
+    grid-column: 2;
+    margin: 0;
+  }
+  .kit-photo {
+    grid-row: 1 / span 3;
+    aspect-ratio: 1;
+    font-size: 0.72rem;
+  }
+  .kit-item select {
+    margin-block: 4px;
+  }
+  #kit-summary-title {
+    scroll-margin-top: 55px;
+  }
   .shell,
   .header-inner,
   .footer-inner {

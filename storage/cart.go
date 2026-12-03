@@ -6,6 +6,7 @@ import (
 	"e-commerce-backend/models"
 	"e-commerce-backend/utils"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -181,25 +182,34 @@ func mutateCartInDB(
 	args ...any,
 ) (pgconn.CommandTag, error) {
 	ctx := context.Background()
+	var tag pgconn.CommandTag
+	err := withLockedCart(ctx, pool, cartID, func(tx pgx.Tx) error {
+		var err error
+		tag, err = tx.Exec(ctx, query, args...)
+		return err
+	})
+	return tag, err
+}
+
+func withLockedCart(ctx context.Context, pool *pgxpool.Pool, cartID int, mutate func(pgx.Tx) error) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
-		return pgconn.CommandTag{}, err
+		return err
 	}
-	defer tx.Rollback(ctx)
+	defer tx.Rollback(context.Background())
 	// Checkout takes this same lock before reading any line. Cart edits
 	// therefore occur wholly before or wholly after an order snapshot.
 	var lockedID int
 	if err := tx.QueryRow(ctx, `SELECT id FROM carts WHERE id = $1 FOR UPDATE`, cartID).Scan(&lockedID); err != nil {
-		return pgconn.CommandTag{}, err
+		return err
 	}
-	tag, err := tx.Exec(ctx, query, args...)
-	if err != nil {
-		return tag, err
+	if err := mutate(tx); err != nil {
+		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE carts SET updated_at = NOW() WHERE id = $1`, cartID); err != nil {
-		return tag, err
+		return err
 	}
-	return tag, tx.Commit(ctx)
+	return tx.Commit(ctx)
 }
 
 // GetCartFromDB reads a cart with its items.

@@ -1,0 +1,44 @@
+{
+  "id": "/store/",
+  "name": "Mart",
+  "short_name": "Mart",
+  "description": "Shop Mart and build a study kit within your budget.",
+  "start_url": "/store/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#faf8f4",
+  "background_color": "#faf8f4",
+  "icons": [
+    {
+      "src": "/store/icons/mart-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/store/icons/mart-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/store/icons/mart-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Build a study kit",
+      "url": "/store/study-kit",
+      "icons": [
+        {
+          "src": "/store/icons/mart-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

@@ -13,11 +13,12 @@ export default defineConfig({
         changeOrigin: false,
         ws: true,
       },
-      '^/(products|categories|cart|me|register|login|logout|shop)(/|\\?|$)': {
-        target: backend,
-        // The Go forms compare the Host header with the browser's Origin.
-        changeOrigin: false,
-      },
+      '^/(products|categories|cart|me|register|login|logout|shop|study-kit)(/|\\?|$)':
+        {
+          target: backend,
+          // The Go forms compare the Host header with the browser's Origin.
+          changeOrigin: false,
+        },
     },
   },
 });

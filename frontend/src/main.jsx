@@ -19,7 +19,9 @@ import Account from './Account.jsx';
 import Cart from './Cart.jsx';
 import Catalog from './Catalog.jsx';
 import Product from './Product.jsx';
+import StudyKit from './StudyKit.jsx';
 import { catalogParams, request, useResource } from './api.js';
+import { registerStorefrontWorker, useInstallMart } from './install.js';
 import { MissingPage } from './shared.jsx';
 
 function Header({ user, itemCount }) {
@@ -80,7 +82,7 @@ function Header({ user, itemCount }) {
   );
 }
 
-function Store({ user, setUser, session }) {
+function Store({ user, setUser, session, installMart }) {
   const categories = useResource('/categories');
   const cartResource = useResource(user ? '/cart' : null);
   const [updatedCart, setUpdatedCart] = useState(null);
@@ -112,7 +114,22 @@ function Store({ user, setUser, session }) {
       <Header user={user} itemCount={cart?.item_count ?? 0} />
       <main id="main" className="shell" tabIndex={-1}>
         <Routes>
-          <Route index element={<Catalog categories={categories} />} />
+          <Route
+            index
+            element={
+              <Catalog categories={categories} installMart={installMart} />
+            }
+          />
+          <Route
+            path="study-kit"
+            element={
+              <StudyKit
+                user={user}
+                changeCart={changeCart}
+                updatingCart={updatingCart}
+              />
+            }
+          />
           <Route
             path="products/:id"
             element={
@@ -190,6 +207,7 @@ function Store({ user, setUser, session }) {
 
 function App() {
   const session = useResource('/me');
+  const installMart = useInstallMart();
   const [override, setUser] = useState(undefined);
   const user = override === undefined ? session.data : override;
   return (
@@ -198,9 +216,12 @@ function App() {
       user={user}
       setUser={setUser}
       session={session}
+      installMart={installMart}
     />
   );
 }
+
+registerStorefrontWorker();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

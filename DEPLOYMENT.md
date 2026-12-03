@@ -1,135 +1,94 @@
-# Deploy on Render
+# Deploy Mart on Render
 
-The repository includes a production Docker image and a Render Blueprint for
-one web service and one private PostgreSQL database. The same service builds and
-serves the React storefront, Go API, HTML checkout, and order chat. Online
-payments start disabled.
-
-The selected compute plans currently cost about $7/month for the web service
-and $6/month for PostgreSQL. Database storage is billed separately (currently
-$0.30/GB/month); the Blueprint starts with 1 GB. Review Render's final estimate
-before creating resources. See https://render.com/pricing.
+The Blueprint creates a Docker web service and a private PostgreSQL database.
+The configured plans cost about **$13 per month plus database storage**. Check
+Render’s estimate before creating the resources. [Render pricing](https://render.com/pricing)
 
 ## Create the deployment
 
-1. Wait for all GitHub CI jobs, including the production container check, to
-   pass on `main`.
-2. Open https://render.com/deploy?repo=https://github.com/maihwe/E-Commerce-Backend.
-3. Sign in to Render, connect the GitHub repository, and review the Blueprint.
-   It creates `ecommerce-backend` and `ecommerce-db` in Frankfurt.
-4. Review the paid plans and billing estimate, then approve resource creation.
-5. Open the web service's URL after the deployment becomes healthy. `/health`
-   checks PostgreSQL connectivity, `/store/` opens React, and `/shop` opens the
-   HTML storefront.
+1. Wait for the GitHub CI run on `main` to pass. [GitHub Actions](https://github.com/maihwe/E-Commerce-Backend/actions)
+2. Sign in to Render, connect the GitHub repository, and approve the Blueprint.
+   If the service already exists, open it in your Render dashboard. [Deploy to Render](https://render.com/deploy?repo=https://github.com/maihwe/E-Commerce-Backend)
+3. When the service is **Live**, copy its HTTPS origin from the dashboard.
+   Open `/health` on that origin to check PostgreSQL connectivity and `/store/`
+   to open the storefront.
 
-No sudo, system PostgreSQL installation, or local Docker daemon is required.
-GitHub CI builds and boots the image before Render deploys it. Future commits
-deploy automatically only after CI passes.
+Render applies migrations and deploys future changes after GitHub checks pass.
+The Blueprint serves the storefront and API together and starts with online
+payments turned off. Shoppers can still place pending orders.
 
 ## Set up the shop
 
-The production database starts empty except for categories. The development
-database and its demo account are not uploaded to Render.
+The hosted database starts with categories. Import the sample products so
+visitors can try the study-kit builder.
 
-1. Register your own account in the deployed shop using a private password.
-   Choose seller if you will manage listings.
-2. In the Render web service's Shell, run:
-
-   ```sh
-   /app/promote your-email@example.com
-   ```
-
-   This bootstraps the first administrator. Refresh the browser to see Admin.
-3. Create real listings and stock through Sell. To import the repository's
-   sample listings instead, run this from your laptop's repository:
+1. Open `/shop/register` on the Render site. Create a seller account with your
+   own email and password.
+2. From the local repository, run the following command. Enter the Render
+   HTTPS origin, seller email, and password when prompted.
 
    ```sh
    python3 scripts/seed_remote.py
    ```
 
-   It asks for the deployed URL and your account credentials without putting
-   the password into shell history. Sample prices and stock are demo values;
-   review them before opening the shop to customers.
-4. After importing sample products, trigger a manual redeploy in Render so the
-   committed photographs attach to their matching product slugs.
+3. In Render, choose **Manual Deploy → Deploy latest commit** so the server
+   attaches the 36 products’ photos at startup. Commit new photos under
+   `pictures/` before redeploying. [Product photos](pictures/README.md)
 
-Photographs are included in the Docker image and survive redeployments as
-versioned files. Add new images to `pictures/` and commit them before deploying.
-Files added to a running container are temporary; there is no image upload UI.
+The seller account can seed and manage listings. To enable admin features,
+promote your own account from the Render service’s **Shell**.
+
+```sh
+/app/promote your-email@example.com
+```
 
 ## Verify and share the public demo
 
-After seeding and redeploying, run this check using the HTTPS origin from the
-Render dashboard.
+Replace the example host with the HTTPS origin from your Render dashboard.
 
 ```sh
 python3 scripts/deployment_smoke.py public https://YOUR-RENDER-HOST
 ```
 
-The check verifies that the default page serves React, the catalog API returns
-listings, a product photo loads, and direct product links open the app. Open
-`/store/` in a private browser window and try search, sign-in, and adding an item
-to the bag. Add the verified `/store/` URL near the top of [README.md](README.md)
-as **Live demo** and set it as the GitHub repository's website.
+Open `/store/` in a private browser window to check that visitors can browse the
+catalog without an account. Then try **Build a study kit** and a budget of
+₦60,000. Test **Install Mart** in a regular browser window. Add the verified
+public `/store/` link near the top of the README as **Live demo**. [Project README](README.md)
 
 ## Enable password reset email
 
-Verify a sending domain in Resend and create a sending API key. Add these three
-environment variables to the web service and redeploy.
+Verify a sending domain in Resend, create a sending API key, and set the
+following environment variables on the Render web service.
 
 | Variable | Value |
 | --- | --- |
-| `PUBLIC_BASE_URL` | The public HTTPS origin shown by Render, without `/store/` |
-| `PASSWORD_RESET_FROM` | A sender on the verified domain, such as `accounts@example.com` |
-| `RESEND_API_KEY` | The sending API key, saved as a secret in Render |
+| `PUBLIC_BASE_URL` | The Render HTTPS origin, such as `https://mart.example.com`. |
+| `PASSWORD_RESET_FROM` | A sender on the verified domain, such as `accounts@example.com`. |
+| `RESEND_API_KEY` | The sending API key, stored as a secret in Render. |
 
-Test **Forgot password?** with an account you control. The emailed link expires
-after 30 minutes and can be used once. For local testing, apply the latest
-migrations and set `PUBLIC_BASE_URL=http://localhost:8080` with the sender and key.
+Redeploy and test **Forgot password?** with an account you control. Links
+expire in 30 minutes and work once. For local email testing, apply the latest
+migrations and use `PUBLIC_BASE_URL=http://localhost:8080` with the sender and key.
 
-## Paystack while activation is pending
+## Enable online payments
 
-Nigeria is supported by Paystack. If the dashboard is available, use its test
-credentials on a staging service to test the integration while activation is
-pending. For an activation rejection, follow the dashboard's requested
-corrections and contact https://support.paystack.com with the exact message.
-Merchant approval happens in Paystack, independently of Render.
+For a public demo, use the Blueprint’s `PAYMENTS_ENABLED=false`. When Paystack
+approves your merchant account and you have tested payment and refund flows on
+staging, configure production as follows.
 
-The production Blueprint sets `PAYMENTS_ENABLED=false`. Keep it disabled while
-the account is unresolved; buyers can browse and save pending orders.
+1. Save the approved live key in Render as the `PAYSTACK_SECRET_KEY` secret.
+2. Set the Paystack webhook to `https://YOUR-RENDER-HOST/webhooks/paystack`
+   and the return URL to `https://YOUR-RENDER-HOST/shop/orders`.
+3. Set `PAYMENTS_ENABLED=true` on Render and redeploy.
 
-Once the account is activated:
-
-1. Add the complete live secret key as `PAYSTACK_SECRET_KEY` in Render's secret
-   environment settings. Never put it in Git or the chat.
-2. Configure the webhook URL in Paystack:
-   `https://YOUR-RENDER-HOST/webhooks/paystack`.
-3. Configure the return URL as `https://YOUR-RENDER-HOST/shop/orders`.
-4. Test payment confirmation, duplicate delivery, cancellation, stock handling,
-   and your refund procedure on staging before enabling live checkout.
-5. Set `PAYMENTS_ENABLED=true` on production and redeploy when ready. Production
-   refuses test-key payment configuration.
-
-Refunds and payments received after cancellation or insufficient stock require
-operator reconciliation. This application records completed external refunds;
-it does not automatically send refunds through Paystack.
+Complete refunds in Paystack and record them in Mart. Reconcile payments made
+after cancellation or after stock runs out with the payment provider.
 
 ## Operations
 
-- Hosted cookies use Secure and HttpOnly flags. Sessions are stored as hashes in
-  PostgreSQL and survive service restarts. Sign-in has account-level throttling.
-- Browser chat defaults to the same origin. Set `CHAT_ALLOWED_ORIGINS` only if
-  you intentionally allow additional browser origins.
-- Render provides HTTPS. Hosted database connections require TLS, including
-  the internal connection's self-signed certificate mode supported by Render.
-- Migrations run before deployment and at hosted startup. They track completed
-  files and never rebuild an existing database without migration history.
-- Keep one web instance while chat broadcasting is process-local. Add shared
-  pub/sub before scaling to multiple instances.
-- Use Render's paid database backups and test recovery before accepting live
-  orders. Monitor service errors, database storage, and payment discrepancies.
-- `ANTHROPIC_API_KEY` remains optional; picture display works without it.
-
-Official references: https://render.com/docs/blueprint-spec,
-https://render.com/docs/postgresql-creating-connecting,
-https://render.com/docs/free.
+- Hosted deployments require a TLS connection to PostgreSQL. Session hashes
+  persist in the database across restarts.
+- Use one web instance for live chat. Multi-instance chat requires shared
+  pub/sub. Set `CHAT_ALLOWED_ORIGINS` only for additional trusted browser origins.
+- Use database backups and test restoring them before accepting live orders.
+  Monitor service errors and payment discrepancies. [Render PostgreSQL docs](https://render.com/docs/postgresql-creating-connecting)

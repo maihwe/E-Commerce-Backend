@@ -381,6 +381,8 @@ func registerCartRoutes(
 	mux *http.ServeMux,
 	pool *pgxpool.Pool,
 ) {
+	mux.HandleFunc("GET /study-kit", handlers.StudyKitHandler(pool))
+	mux.HandleFunc("POST /cart/study-kit", handlers.AddStudyKitHandler(pool))
 
 	mux.HandleFunc(
 		"GET /cart",

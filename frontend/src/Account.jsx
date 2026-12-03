@@ -36,7 +36,8 @@ export default function Account({ user, setUser, registering = false }) {
       setUser(account);
       if (
         typeof returnTo === 'string' &&
-        /^\/(cart|products\/[1-9][0-9]*)$/.test(returnTo)
+        (/^\/(cart|products\/[1-9][0-9]*)$/.test(returnTo) ||
+          /^\/study-kit(\?[^#]*)?$/.test(returnTo))
       ) {
         navigate(returnTo, { replace: true });
       } else if (registering) {

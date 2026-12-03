@@ -1,4 +1,10 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ChevronDown } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  Download,
+} from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { catalogParams, money, useResource } from './api.js';
 import { LoadError, ProductPhoto, useTitle } from './shared.jsx';
@@ -29,7 +35,29 @@ function ProductCard({ product, category }) {
   );
 }
 
-export default function Catalog({ categories }) {
+function InstallMart({ show, install }) {
+  if (!show) return null;
+  if (install) {
+    return (
+      <button type="button" className="hero-install" onClick={install}>
+        <Download size={17} aria-hidden="true" /> Install Mart
+      </button>
+    );
+  }
+  return (
+    <details className="hero-install-help">
+      <summary className="hero-install">
+        <Download size={17} aria-hidden="true" /> Install Mart
+      </summary>
+      <p>
+        Use your browser’s install option. On iPhone, open Mart in Safari and
+        tap Share, then Add to Home Screen.
+      </p>
+    </details>
+  );
+}
+
+export default function Catalog({ categories, installMart }) {
   const [params, setParams] = useSearchParams();
   const query = params.get('q') || '';
   const category = params.get('category_slug') || '';
@@ -73,9 +101,15 @@ export default function Catalog({ categories }) {
               From everyday tech to thoughtful touches for home, find something
               that fits your day.
             </p>
-            <a href="#catalog" className="button primary">
-              Browse the catalog <ArrowDown size={17} aria-hidden="true" />
-            </a>
+            <div className="hero-actions">
+              <Link to="/study-kit" className="button primary">
+                Build a study kit <ArrowRight size={17} aria-hidden="true" />
+              </Link>
+              <a href="#catalog" className="button outline">
+                Browse the catalog <ArrowDown size={17} aria-hidden="true" />
+              </a>
+            </div>
+            <InstallMart {...installMart} />
           </div>
           <img
             className="hero-image"

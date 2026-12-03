@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#faf8f4" />
+    <title>You’re offline | Mart</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        display: grid;
+        min-height: 100vh;
+        place-items: center;
+        margin: 0;
+        padding: 24px;
+        background: #faf8f4;
+        color: #242019;
+        font:
+          1rem system-ui,
+          sans-serif;
+      }
+      main {
+        width: min(100%, 460px);
+      }
+      .brand {
+        color: #9d402a;
+        font-size: 1.35rem;
+        font-weight: 800;
+      }
+      h1 {
+        margin: 12px 0;
+        font:
+          400 clamp(2.5rem, 10vw, 4.25rem)/1 Georgia,
+          serif;
+      }
+      p {
+        color: #665d53;
+        line-height: 1.5;
+      }
+      button {
+        min-height: 44px;
+        padding: 10px 16px;
+        margin-top: 8px;
+        border: 0;
+        border-radius: 6px;
+        background: #242019;
+        color: #fffdf9;
+        font:
+          650 0.95rem system-ui,
+          sans-serif;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 2px solid #9d402a;
+        outline-offset: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand">Mart</div>
+      <h1>You’re offline</h1>
+      <p>
+        Reconnect to see current prices, build a study kit, or open your bag.
+      </p>
+      <button type="button" onclick="location.reload()">Try again</button>
+    </main>
+  </body>
+</html>
