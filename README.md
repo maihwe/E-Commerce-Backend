@@ -62,6 +62,9 @@ To try the buyer flow, search for a product, open its details, create a buyer
 account, and add the product to your bag. Change the quantity and select
 **Continue to checkout** to place a pending order in the HTML storefront.
 
+Signed-out shoppers can use **Sign up** in the header and **Forgot password?**
+on the sign-in page. Password reset email uses the configured [Resend sender](DEPLOYMENT.md#enable-password-reset-email).
+
 ## Running it locally
 
 ### In short

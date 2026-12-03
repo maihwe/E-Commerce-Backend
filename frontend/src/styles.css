@@ -182,6 +182,11 @@ h2 {
 .header-actions a[aria-current='page'] {
   color: var(--accent);
 }
+.header-actions .header-signup {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
 .bag-count {
   display: grid;
   min-width: 23px;
@@ -684,13 +689,22 @@ h2 {
   width: 100%;
   margin-top: 7px;
 }
-.text-button {
-  border: 0;
-  padding: 7px 0;
-  margin-top: 13px;
-  background: transparent;
+.account-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+.account-nav a {
+  padding: 0 0 8px;
   color: var(--accent-dark);
-  text-decoration: underline;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.account-nav a[aria-current='page'] {
+  border-bottom: 2px solid var(--accent);
+  color: var(--ink);
 }
 .form-error {
   padding: 10px 13px;
@@ -777,6 +791,15 @@ h2 {
   .search {
     grid-area: 2 / 1 / 3 / span 2;
   }
+  .header-actions {
+    gap: 7px;
+  }
+  .header-actions a {
+    gap: 4px;
+  }
+  .header-actions .header-signup {
+    padding-inline: 6px;
+  }
   .hero {
     grid-template-columns: 1fr;
     margin-top: 16px;
@@ -846,6 +869,26 @@ h2 {
   }
   .footer a:not(.brand) {
     margin-left: 0;
+  }
+}
+
+@media (max-width: 380px) {
+  .header-inner {
+    column-gap: 8px;
+  }
+  .header-inner .brand {
+    font-size: 1.75rem;
+  }
+  .brand-icon {
+    width: 30px;
+    height: 30px;
+    margin-right: 5px;
+  }
+  .header-actions a {
+    font-size: 0.78rem;
+  }
+  .header-actions a svg {
+    display: none;
   }
 }
 

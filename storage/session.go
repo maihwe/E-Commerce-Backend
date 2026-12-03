@@ -2,14 +2,13 @@ package storage
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"log"
 	"sync"
 	"time"
 
 	"e-commerce-backend/models"
+	"e-commerce-backend/utils"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -40,8 +39,7 @@ func sessionDatabase() *pgxpool.Pool {
 }
 
 func sessionHash(token string) string {
-	digest := sha256.Sum256([]byte(token))
-	return hex.EncodeToString(digest[:])
+	return utils.HashToken(token)
 }
 
 // CreateSession stores a new session so that later
@@ -121,7 +119,10 @@ func DeleteSessionsForUser(userID int) {
 		}
 		return
 	}
+	deleteMemorySessionsForUser(userID)
+}
 
+func deleteMemorySessionsForUser(userID int) {
 	sessionsMutex.Lock()
 	defer sessionsMutex.Unlock()
 

@@ -65,7 +65,7 @@ func newBrowserFixture(t *testing.T, payment *services.PaystackClient) browserFi
 	if payment == nil {
 		payment = &services.PaystackClient{}
 	}
-	if err := RegisterWebRoutes(f.mux, f.pool, payment, services.NewHub()); err != nil {
+	if err := RegisterWebRoutes(f.mux, f.pool, payment, services.NewHub(), nil); err != nil {
 		t.Fatal(err)
 	}
 	return f

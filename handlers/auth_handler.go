@@ -232,7 +232,11 @@ func LoginHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			return
 		}
 
-		err = StartSession(w, user.ID)
+		err = StartAuthenticatedSession(w, pool, user)
+		if errors.Is(err, ErrInvalidCredentials) {
+			writeError(w, http.StatusUnauthorized, "Invalid email or password")
+			return
+		}
 
 		if err != nil {
 

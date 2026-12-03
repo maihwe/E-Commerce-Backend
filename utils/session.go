@@ -2,8 +2,14 @@ package utils
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 )
+
+func HashToken(token string) string {
+	digest := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(digest[:])
+}
 
 // GenerateSessionToken creates a cryptographically
 // secure random token for an authenticated session.

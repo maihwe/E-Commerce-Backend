@@ -283,7 +283,25 @@ func StartSession(
 	w http.ResponseWriter,
 	userID int,
 ) error {
+	return startSession(w, userID, nil)
+}
 
+// StartAuthenticatedSession checks that the password used to sign in is
+// current before issuing a cookie. A concurrent reset revokes stored sessions.
+func StartAuthenticatedSession(w http.ResponseWriter, pool *pgxpool.Pool, user models.User) error {
+	return startSession(w, user.ID, func() error {
+		current, err := storage.GetUserByIDFromDB(pool, user.ID)
+		if err != nil {
+			return err
+		}
+		if current.PasswordHash != user.PasswordHash {
+			return ErrInvalidCredentials
+		}
+		return nil
+	})
+}
+
+func startSession(w http.ResponseWriter, userID int, checkPassword func() error) error {
 	token, err := utils.GenerateSessionToken()
 
 	if err != nil {
@@ -305,6 +323,11 @@ func StartSession(
 		return err
 	}
 
+	if checkPassword != nil {
+		if err := checkPassword(); err != nil {
+			return errors.Join(err, storage.DeleteSession(token))
+		}
+	}
 	writeSessionCookie(w, token, expiresAt)
 
 	return nil

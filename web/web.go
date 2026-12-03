@@ -61,6 +61,7 @@ const (
 	productFile  = "product.html"
 	loginFile    = "login.html"
 	registerFile = "register.html"
+	recoveryFile = "password-recovery.html"
 	errorFile    = "error.html"
 	cartFile     = "cart.html"
 	ordersFile   = "orders.html"
@@ -77,6 +78,7 @@ var pageFiles = []string{
 	productFile,
 	loginFile,
 	registerFile,
+	recoveryFile,
 	errorFile,
 	cartFile, ordersFile, orderFile, wishlistFile,
 	sellerFile, editFile, adminFile,
@@ -91,6 +93,7 @@ type Site struct {
 	pages    map[string]*template.Template
 	paystack *services.PaystackClient
 	hub      *services.Hub
+	recovery *handlers.PasswordRecovery
 }
 
 // base is what every page has in common: who is looking
@@ -143,6 +146,7 @@ func RegisterWebRoutes(
 	pool *pgxpool.Pool,
 	paystack *services.PaystackClient,
 	hub *services.Hub,
+	recovery *handlers.PasswordRecovery,
 ) error {
 
 	pages, err := loadPages()
@@ -157,6 +161,7 @@ func RegisterWebRoutes(
 		pages:    pages,
 		paystack: paystack,
 		hub:      hub,
+		recovery: recovery,
 	}
 
 	if err := registerStorefront(mux, os.DirFS("frontend/dist")); err != nil {

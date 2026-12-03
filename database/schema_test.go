@@ -33,8 +33,8 @@ func TestMigrationsCanRunTwiceWithoutLosingData(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
-	if count != 16 {
-		t.Fatalf("recorded %d migrations, want 16", count)
+	if count != 17 {
+		t.Fatalf("recorded %d migrations, want 17", count)
 	}
 }
 

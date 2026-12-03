@@ -14,7 +14,13 @@ func ValidateUserRegistration(
 	email string,
 	password string,
 ) string {
+	if message := ValidateEmail(email); message != "" {
+		return message
+	}
+	return ValidatePassword(password)
+}
 
+func ValidateEmail(email string) string {
 	email = strings.TrimSpace(email)
 
 	if email == "" {
@@ -29,7 +35,10 @@ func ValidateUserRegistration(
 	if err != nil {
 		return "Invalid email address"
 	}
+	return ""
+}
 
+func ValidatePassword(password string) string {
 	if password == "" {
 		return "Password is required"
 	}

@@ -30,6 +30,7 @@ func registerAuthPages(
 	mux *http.ServeMux,
 	site *Site,
 ) {
+	site.registerRecoveryPages(mux)
 
 	mux.HandleFunc(
 		"GET /shop/login",
@@ -169,7 +170,13 @@ func (s *Site) loginSubmit(
 		return
 	}
 
-	err = handlers.StartSession(w, user.ID)
+	err = handlers.StartAuthenticatedSession(w, s.pool, user)
+	if errors.Is(err, handlers.ErrInvalidCredentials) {
+		data := loginPage{base: s.baseFor(r, "Sign in", "account"), Email: email, Next: next}
+		data.Error = "That email and password do not match an account."
+		s.render(w, http.StatusUnauthorized, loginFile, data)
+		return
+	}
 
 	if err != nil {
 

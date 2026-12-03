@@ -60,10 +60,15 @@ function Header({ user, itemCount }) {
           <button type="submit">Search</button>
         </form>
         <nav className="header-actions" aria-label="Account and bag">
-          <NavLink to="/account">
+          <NavLink to="/account" end>
             <UserRound size={20} aria-hidden="true" />
             <span>{user ? 'Account' : 'Sign in'}</span>
           </NavLink>
+          {!user && (
+            <NavLink to="/account/signup" className="header-signup">
+              Sign up
+            </NavLink>
+          )}
           <NavLink to="/cart">
             <ShoppingBag size={20} aria-hidden="true" />
             <span>Bag</span>
@@ -146,7 +151,24 @@ function Store({ user, setUser, session }) {
                   Checking your account…
                 </p>
               ) : (
-                <Account user={user} setUser={setUser} />
+                <Account key="signin" user={user} setUser={setUser} />
+              )
+            }
+          />
+          <Route
+            path="account/signup"
+            element={
+              session.pending ? (
+                <p className="empty page-section" role="status">
+                  Checking your account…
+                </p>
+              ) : (
+                <Account
+                  key="signup"
+                  user={user}
+                  setUser={setUser}
+                  registering
+                />
               )
             }
           />

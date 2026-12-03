@@ -72,6 +72,21 @@ listings, a product photo loads, and direct product links open the app. Open
 to the bag. Add the verified `/store/` URL near the top of [README.md](README.md)
 as **Live demo** and set it as the GitHub repository's website.
 
+## Enable password reset email
+
+Verify a sending domain in Resend and create a sending API key. Add these three
+environment variables to the web service and redeploy.
+
+| Variable | Value |
+| --- | --- |
+| `PUBLIC_BASE_URL` | The public HTTPS origin shown by Render, without `/store/` |
+| `PASSWORD_RESET_FROM` | A sender on the verified domain, such as `accounts@example.com` |
+| `RESEND_API_KEY` | The sending API key, saved as a secret in Render |
+
+Test **Forgot password?** with an account you control. The emailed link expires
+after 30 minutes and can be used once. For local testing, apply the latest
+migrations and set `PUBLIC_BASE_URL=http://localhost:8080` with the sender and key.
+
 ## Paystack while activation is pending
 
 Nigeria is supported by Paystack. If the dashboard is available, use its test

@@ -132,7 +132,11 @@ func main() {
 
 	// The storefront reuses these handlers and this chat hub. Hosted
 	// sessions persist in PostgreSQL; broadcasts stay in this process.
-	err = web.RegisterWebRoutes(mux, pool, paystack, hub)
+	recovery, recoveryErr := handlers.NewPasswordRecovery(ctx, pool)
+	if recoveryErr != nil {
+		log.Printf("password recovery disabled: %v", recoveryErr)
+	}
+	err = web.RegisterWebRoutes(mux, pool, paystack, hub, recovery)
 
 	if err != nil {
 		log.Fatalf(

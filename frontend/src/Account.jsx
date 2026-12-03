@@ -1,20 +1,15 @@
 import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { request } from './api.js';
 import { useTitle } from './shared.jsx';
 
-export default function Account({ user, setUser }) {
-  const [registering, setRegistering] = useState(false);
+export default function Account({ user, setUser, registering = false }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const location = useLocation();
   const navigate = useNavigate();
-  const title = user
-    ? 'Your account'
-    : registering
-      ? 'Create an account'
-      : 'Sign in';
+  const title = user ? 'Your account' : registering ? 'Sign up' : 'Sign in';
   useTitle(title);
 
   async function submit(event) {
@@ -24,13 +19,14 @@ export default function Account({ user, setUser }) {
     const { email, password, name } = Object.fromEntries(
       new FormData(event.currentTarget),
     );
+    let registered = false;
     try {
       if (registering) {
         await request('/register', {
           method: 'POST',
           body: { email, password, name },
         });
-        setRegistering(false);
+        registered = true;
       }
       const account = await request('/login', {
         method: 'POST',
@@ -41,10 +37,17 @@ export default function Account({ user, setUser }) {
       if (
         typeof returnTo === 'string' &&
         /^\/(cart|products\/[1-9][0-9]*)$/.test(returnTo)
-      )
+      ) {
         navigate(returnTo, { replace: true });
+      } else if (registering) {
+        navigate('/account', { replace: true });
+      }
     } catch (failure) {
-      setError(failure.message);
+      setError(
+        registered
+          ? 'Your account was created. Please sign in to continue.'
+          : failure.message,
+      );
     } finally {
       setPending(false);
     }
@@ -67,6 +70,17 @@ export default function Account({ user, setUser }) {
   return (
     <section className="account-card page-section">
       <h1>{title}</h1>
+      {!user && (
+        <nav className="account-nav" aria-label="Account options">
+          <NavLink to="/account" end state={location.state}>
+            Sign in
+          </NavLink>
+          <NavLink to="/account/signup" state={location.state}>
+            Sign up
+          </NavLink>
+          <a href="/shop/forgot-password">Forgot password?</a>
+        </nav>
+      )}
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -103,57 +117,38 @@ export default function Account({ user, setUser }) {
           </button>
         </>
       ) : (
-        <>
-          <form className="account-form" onSubmit={submit}>
-            {registering && (
-              <label>
-                Name{' '}
-                <input
-                  name="name"
-                  autoComplete="name"
-                  required
-                  maxLength={200}
-                />
-              </label>
-            )}
+        <form className="account-form" onSubmit={submit}>
+          {registering && (
             <label>
-              Email{' '}
-              <input
-                type="email"
-                name="email"
-                autoComplete="email"
-                maxLength={254}
-                required
-              />
+              Name{' '}
+              <input name="name" autoComplete="name" required maxLength={200} />
             </label>
-            <label>
-              Password{' '}
-              <input
-                type="password"
-                name="password"
-                autoComplete={registering ? 'new-password' : 'current-password'}
-                minLength={registering ? 8 : undefined}
-                required
-              />
-            </label>
-            <button className="button primary" type="submit" disabled={pending}>
-              {pending ? 'Please wait…' : title}{' '}
-              <ArrowRight size={18} aria-hidden="true" />
-            </button>
-          </form>
-          <button
-            className="text-button"
-            disabled={pending}
-            onClick={() => {
-              setRegistering((mode) => !mode);
-              setError('');
-            }}
-          >
-            {registering
-              ? 'Already have an account? Sign in'
-              : 'New to Mart? Create an account'}
+          )}
+          <label>
+            Email{' '}
+            <input
+              type="email"
+              name="email"
+              autoComplete="email"
+              maxLength={254}
+              required
+            />
+          </label>
+          <label>
+            Password{' '}
+            <input
+              type="password"
+              name="password"
+              autoComplete={registering ? 'new-password' : 'current-password'}
+              minLength={registering ? 8 : undefined}
+              required
+            />
+          </label>
+          <button className="button primary" type="submit" disabled={pending}>
+            {pending ? 'Please wait…' : title}{' '}
+            <ArrowRight size={18} aria-hidden="true" />
           </button>
-        </>
+        </form>
       )}
     </section>
   );
