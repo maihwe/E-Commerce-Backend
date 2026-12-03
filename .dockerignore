@@ -13,3 +13,5 @@ __pycache__/
 coverage*
 Dockerfile*
 README.md
+frontend/node_modules
+frontend/dist

@@ -3,6 +3,8 @@
 # instead, and shows which variables are needed without
 # revealing any of their values.
 .env
+frontend/node_modules/
+frontend/dist/
 
 # Compiled binaries.
 e-commerce-backend

@@ -1,3 +1,10 @@
+FROM node:22-bookworm-slim AS storefront
+WORKDIR /src/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
 FROM golang:1.26.0-bookworm AS build
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local
 WORKDIR /src
@@ -15,6 +22,7 @@ RUN apt-get update \
  && useradd --system --uid 10001 --create-home app
 WORKDIR /app
 COPY --from=build /out/ ./
+COPY --from=storefront /src/frontend/dist/ ./frontend/dist/
 COPY pictures/ ./pictures/
 ENV APP_ENV=production PAYMENTS_ENABLED=false PORT=10000 PICTURES_DIR=/app/pictures
 USER app

@@ -1,19 +1,24 @@
-# E-Commerce Backend
+# Mart · E-Commerce Marketplace
 
 [![CI](https://github.com/maihwe/E-Commerce-Backend/actions/workflows/ci.yml/badge.svg)](https://github.com/maihwe/E-Commerce-Backend/actions/workflows/ci.yml)
 
-A REST API for a small marketplace, written in Go against PostgreSQL.
+A marketplace with a React storefront, a Go REST API, and PostgreSQL.
+
+- [React storefront source](frontend/src/) and [local setup](#run-the-react-storefront)
+- [Deploy on Render](DEPLOYMENT.md) and [verify the public demo](DEPLOYMENT.md#verify-and-share-the-public-demo)
 
 Shoppers browse a catalog, keep a cart, place orders, and pay for them through
 Paystack. Sellers list products, restock them, and ship orders. Admins oversee
 categories, roles, coupons, and refunds. The whole commerce loop is here:
 catalog → cart → order → payment → fulfilment → review.
 
-The browser storefront at `/shop` provides catalog browsing, accounts, a cart,
-saved products, checkout, order tracking, reviews, and live order conversations.
-Sellers manage listings and stock; admins manage accounts, categories, discounts,
-and order records. It runs in the same process and database as the REST API.
-See [The storefront](#the-storefront) for the browser routes.
+The React storefront at `/store/` uses the REST API for catalog search,
+category filters, sorting, product details, sign-in, and the shopping bag.
+Both storefronts share the session cookie and cart. The HTML storefront at
+`/shop` also provides saved products, checkout, order tracking, reviews, and
+live order conversations. Sellers manage listings and stock, and admins manage
+accounts, categories, discounts, and orders. See [The storefront](#the-storefront)
+for the HTML routes.
 
 Paystack payments require a valid secret key. Refunds are completed externally
 in Paystack, then recorded here; the refund endpoint does not send money.
@@ -26,9 +31,36 @@ those two reasons.
 
 ## Deployment
 
-The paid Render Blueprint, production setup, operator commands, and Paystack
-activation steps are in [DEPLOYMENT.md](DEPLOYMENT.md). Checkout is disabled by
-default on hosted deployments while merchant activation is unresolved.
+The Render Blueprint builds React and Go into one container and serves both from
+the same origin. PostgreSQL stores the catalog, accounts, and bags. The public
+demo URL is pending deployment. Online payments start disabled, and shoppers can
+still place pending orders. See [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Run the React storefront
+
+With Go 1.26, PostgreSQL, and Node.js 22.12 or newer, start the database and Go
+server as described [below](#running-it-locally). Seed the sample catalog with
+`sh seed.sh` while the server is running, then restart the server to attach the
+photos.
+
+From the repository root, install dependencies and build the storefront.
+
+```sh
+npm ci --prefix frontend
+npm run build --prefix frontend
+```
+
+Restart Go and open [the React storefront](http://localhost:8080/store/). With a frontend build
+present at startup, `/` opens React. A Go-only setup opens `/shop` at `/`.
+
+For live frontend edits, keep Go running on port 8080 and run
+`npm run dev --prefix frontend`. Open `http://localhost:5173/store/`. Vite proxies
+the API, checkout, and product images to Go. Set `MART_API_ORIGIN` when the
+development API uses another origin.
+
+To try the buyer flow, search for a product, open its details, create a buyer
+account, and add the product to your bag. Change the quantity and select
+**Continue to checkout** to place a pending order in the HTML storefront.
 
 ## Running it locally
 
@@ -212,8 +244,8 @@ go run .
 # Or with a shorter key, which the next paragraph explains.
 ```
 
-The server listens on `:8080` unless `PORT` says otherwise. The storefront is
-at `http://localhost:8080/shop`, and `/` redirects to it.
+The server listens on `:8080` unless `PORT` says otherwise. The HTML storefront
+is at `http://localhost:8080/shop`.
 
 The secret key does two jobs: it authenticates calls to Paystack, and it is the
 value an incoming webhook's signature is checked against. **Whatever signs a

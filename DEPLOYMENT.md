@@ -1,8 +1,9 @@
 # Deploy on Render
 
 The repository includes a production Docker image and a Render Blueprint for
-one web service and one private PostgreSQL database. The same service runs the
-storefront, API, and order chat. Online payments start disabled.
+one web service and one private PostgreSQL database. The same service builds and
+serves the React storefront, Go API, HTML checkout, and order chat. Online
+payments start disabled.
 
 The selected compute plans currently cost about $7/month for the web service
 and $6/month for PostgreSQL. Database storage is billed separately (currently
@@ -18,7 +19,8 @@ before creating resources. See https://render.com/pricing.
    It creates `ecommerce-backend` and `ecommerce-db` in Frankfurt.
 4. Review the paid plans and billing estimate, then approve resource creation.
 5. Open the web service's URL after the deployment becomes healthy. `/health`
-   checks PostgreSQL connectivity; `/shop` opens the storefront.
+   checks PostgreSQL connectivity, `/store/` opens React, and `/shop` opens the
+   HTML storefront.
 
 No sudo, system PostgreSQL installation, or local Docker daemon is required.
 GitHub CI builds and boots the image before Render deploys it. Future commits
@@ -54,6 +56,21 @@ database and its demo account are not uploaded to Render.
 Photographs are included in the Docker image and survive redeployments as
 versioned files. Add new images to `pictures/` and commit them before deploying.
 Files added to a running container are temporary; there is no image upload UI.
+
+## Verify and share the public demo
+
+After seeding and redeploying, run this check using the HTTPS origin from the
+Render dashboard.
+
+```sh
+python3 scripts/deployment_smoke.py public https://YOUR-RENDER-HOST
+```
+
+The check verifies that the default page serves React, the catalog API returns
+listings, a product photo loads, and direct product links open the app. Open
+`/store/` in a private browser window and try search, sign-in, and adding an item
+to the bag. Add the verified `/store/` URL near the top of [README.md](README.md)
+as **Live demo** and set it as the GitHub repository's website.
 
 ## Paystack while activation is pending
 

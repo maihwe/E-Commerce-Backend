@@ -30,6 +30,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 
@@ -158,15 +159,9 @@ func RegisterWebRoutes(
 		hub:      hub,
 	}
 
-	// Root is the one path the API left free. Somebody
-	// typing the bare address of the server should land
-	// on the shop rather than on a 404, and the same
-	// goes for the trailing slash, which is what a
-	// browser adds when a person types a folder.
-	mux.HandleFunc(
-		"GET /{$}",
-		redirectToShop,
-	)
+	if err := registerStorefront(mux, os.DirFS("frontend/dist")); err != nil {
+		return err
+	}
 
 	mux.HandleFunc(
 		"GET /shop/{$}",
